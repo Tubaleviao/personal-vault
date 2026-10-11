@@ -12,5 +12,6 @@
   "updatePasswordPrompt": "Update saved password for {host}?",
   "save": "Save",
   "update": "Update",
-  "notNow": "Not now"
+  "notNow": "Not now",
+  "lockedNotice": "Personal Vault is locked — click the toolbar icon to unlock"
 }

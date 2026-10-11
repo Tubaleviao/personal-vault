@@ -81,5 +81,13 @@
   "nativeConnected": "desktop conectado",
   "nativeConnectedTitle": "E/S do cofre roteada pelo app desktop",
   "nativeOffline": "desktop offline",
-  "nativeOfflineTitle": "App desktop não detectado — usando o armazenamento do navegador"
+  "nativeOfflineTitle": "App desktop não detectado — usando o armazenamento do navegador",
+  "autoLockLabel": "Bloqueio automático",
+  "autoLock5": "Após 5 min inativo",
+  "autoLock15": "Após 15 min inativo",
+  "autoLock60": "Após 1 hora inativo",
+  "autoLock480": "Após 8 horas inativo",
+  "autoLock0": "Ao fechar o navegador",
+  "badgeTitle": "Personal Vault",
+  "badgeLocked": "Personal Vault — bloqueado (clique para desbloquear)"
 }

@@ -12,5 +12,6 @@
   "updatePasswordPrompt": "Atualizar a senha salva de {host}?",
   "save": "Salvar",
   "update": "Atualizar",
-  "notNow": "Agora não"
+  "notNow": "Agora não",
+  "lockedNotice": "O Personal Vault está bloqueado — clique no ícone da barra para desbloquear"
 }
