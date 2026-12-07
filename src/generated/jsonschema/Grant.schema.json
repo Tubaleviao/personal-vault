@@ -45,7 +45,7 @@
       "format": "date-time"
     },
     "ownerSig": {
-      "description": "Ed25519 signature over the canonical grant payload, base64url",
+      "description": "Signature over the canonical grant payload: hybrid \"pv-sig.<suite>.<sig>...\" (default Ed25519 + ML-DSA-65), or legacy bare Ed25519 base64url",
       "type": "string"
     },
     "status": {

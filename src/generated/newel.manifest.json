@@ -1,108 +1,108 @@
 {
-  "generatedAt": "2026-10-04T12:03:01.006Z",
-  "schemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75",
+  "generatedAt": "2026-12-07T19:37:22.788Z",
+  "schemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804",
   "files": [
     {
       "path": "typescript/index.ts",
       "generator": "typescript",
       "contentHash": "sha256:19deaa0e61e3c908bfad54b766b1622f639553c10e8aa221dd8fc4460b9f5e77",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "openapi/openapi.yaml",
       "generator": "openapi",
-      "contentHash": "sha256:45144cafe4a75ceb06eb74f6b259efa22ca705c0c0233c5af6840a8e783ec46b",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "contentHash": "sha256:2a24602f487f627810f048870ad1c61d57865a282f8887d94b2b7d8b947ce156",
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "sql/schema.sql",
       "generator": "sql",
       "contentHash": "sha256:22498975ecb206a9800d5fcbc4fab44d07c6636d3e931110917be7a74969a10a",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
-      "path": "sql/migrations/000001__0_1_0.sql",
+      "path": "sql/migrations/000001__init_0_1_0.sql",
       "generator": "sql",
-      "contentHash": "sha256:00dfeb9c25f202def644bc372c697e3ef55a2c4a6ad7e6be43b8c4ee0cc08135",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "contentHash": "sha256:b8e9046e6490a55b90029e989a39d9f9f3770e6265a58432aeacd45128e43ebe",
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/entities/VaultUser.md",
       "generator": "docs",
       "contentHash": "sha256:96700806780db583adb1c46ad5c39cfe2bce5646025d575e92e8c11d9bd8922b",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/entities/Claim.md",
       "generator": "docs",
       "contentHash": "sha256:4e5e6ac73d48107bdc024556896e2c569f683e3de829f3933ed23f5ed2106d4e",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/entities/Grant.md",
       "generator": "docs",
-      "contentHash": "sha256:03571d855c808b481d9fb8e29aebf19ba16054325bbd52729550f8a3f06f7edc",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "contentHash": "sha256:53458798d3f1f3d0fd23a1f84337faa52556c319786faf77d744caf3fbde4c2d",
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/entities/AuditEntry.md",
       "generator": "docs",
       "contentHash": "sha256:3054d2078075350aca44ccff93f4b43ec7fde131288a012f74b327ff512be471",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/apis/VaultAPI.md",
       "generator": "docs",
       "contentHash": "sha256:24e89372e66de75ef7a446cabfa9da9fd53e76d4bb908eaeb7f4093285683d04",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/apis/RelayAPI.md",
       "generator": "docs",
       "contentHash": "sha256:61b00e59a9b5122a042be05b54720992c93ae47ed577fe2551bf2034a3482cbf",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "docs/gdpr-data-map.md",
       "generator": "docs",
       "contentHash": "sha256:e996f879b6453043ba3ea0184367d375086495ba002cbe74ad9dd5b2a4e88281",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "jsonschema/VaultUser.schema.json",
       "generator": "jsonschema",
       "contentHash": "sha256:1bc88032ec669fd65ce63e901c3a8625a7b5403944cfbe52e2f2d429c947dea0",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "jsonschema/Claim.schema.json",
       "generator": "jsonschema",
       "contentHash": "sha256:83bf4eb2cb11d4a6e2053db668824584ead253c3fbd4c7c878ebb70c3397f017",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "jsonschema/Grant.schema.json",
       "generator": "jsonschema",
-      "contentHash": "sha256:4d732b5c5e153a04cd8d6bd535f9ab34abea2ba83b2df25873ad8520051f517d",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "contentHash": "sha256:f690ba7902a6c5d3834b6d13e12cbfdc342ed49226f3235d27a413f66b62e594",
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "jsonschema/AuditEntry.schema.json",
       "generator": "jsonschema",
       "contentHash": "sha256:bc8bd0d3e83ab899bda0cd8a52e16b706a887e14e97bab7784a4ef61868ee195",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "rdf/ontology.ttl",
       "generator": "rdf",
-      "contentHash": "sha256:f328501858f0a3b893de6736b11f26300b3e7a8f8dc29b6b02477bacd11917d2",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "contentHash": "sha256:ab8c8e4cf56e1c621740a24609dd024c9ea5080da0f8260a9825db27feeb1f42",
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     },
     {
       "path": "owl/ontology.owl.ttl",
       "generator": "owl",
       "contentHash": "sha256:e653585ffc44c21386e01cb2ffb14083c0b107afea0059b477210933eaf1bb5f",
-      "fromSchemaHash": "sha256:95b56d308c147e3233ae5b4afde1bd595651bfa5857b8fdda8aa37114d1f3b75"
+      "fromSchemaHash": "sha256:0da2e290df47dac179b836034cf7a2351fb29c7a8ca4e48b1fcbec146d7a9804"
     }
   ]
 }

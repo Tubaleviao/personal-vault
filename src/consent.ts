@@ -15,7 +15,11 @@
  *   revokeGrant()     — delegates to Vault.revokeGrant() after validation
  */
 
-import { signWithDID, verifyWithDID } from './did'
+import { resolveDID } from './did'
+import {
+  signWithSuite, verifyWithSuite, decodePublicKeys, isPostQuantumSuite, postQuantumSuites,
+} from './algorithms'
+import type { SuiteKeys, SuitePublicKeys } from './algorithms'
 import { createBundle, encodeToken } from './sharing'
 import type { Vault, Grant, Claim } from './vault'
 
@@ -36,15 +40,21 @@ export interface SignedGrantResult {
 }
 
 /**
- * Build a signed grant object. The ownerSig covers the canonical grant payload
- * (excluding ownerSig itself), binding the grant to the owner's DID.
+ * Build a signed grant object. The ownerSig is a hybrid signature
+ * (default Ed25519 + ML-DSA-65, see algorithms.ts) over the canonical grant
+ * payload (excluding ownerSig itself). Its Ed25519 component binds the grant
+ * to the owner's DID; its ML-DSA component to the owner's PQ key.
  */
 export async function createGrant(
   input: GrantInput,
   ownerId: string,
   ownerDid: string,
-  ownerPrivateKey: Uint8Array,
+  ownerKeys: SuiteKeys,
 ): Promise<SignedGrantResult> {
+  const ed = ownerKeys.keys['ed25519']
+  if (ed && !bytesEqual(ed.publicKey, resolveDID(ownerDid))) {
+    throw new Error('Signing keys do not belong to ownerDid')
+  }
   const id = globalThis.crypto.randomUUID()
   const createdAt = new Date().toISOString()
 
@@ -60,7 +70,7 @@ export async function createGrant(
     createdAt,
   })
 
-  const ownerSig = await signWithDID(canonical, ownerPrivateKey)
+  const ownerSig = await signWithSuite(canonical, ownerKeys)
 
   const grant: Grant = {
     id,
@@ -89,8 +99,17 @@ export type GrantValidationResult =
 /**
  * Validate a grant — check signature, status, and expiry.
  * Callers (verifier) use this before serving data.
+ *
+ * Pass the owner's PQ signing keys (`vault.owner.signingKeys`) whenever they
+ * are known. Then only hybrid post-quantum signatures are accepted, so a
+ * quantum attacker who breaks Ed25519 cannot forge a classical-only grant.
+ * Without them, only legacy Ed25519 grants can be checked (against the DID).
  */
-export async function validateGrant(grant: Grant, ownerDid: string): Promise<GrantValidationResult> {
+export async function validateGrant(
+  grant: Grant,
+  ownerDid: string,
+  ownerSigningKeys?: SuitePublicKeys,
+): Promise<GrantValidationResult> {
   // Check status first (cheapest)
   if (grant.status === 'revoked') return { valid: false, reason: 'revoked' }
   if (grant.status === 'expired') return { valid: false, reason: 'expired' }
@@ -113,7 +132,17 @@ export async function validateGrant(grant: Grant, ownerDid: string): Promise<Gra
     createdAt: grant.createdAt,
   })
 
-  const sigValid = await verifyWithDID(canonical, grant.ownerSig, ownerDid)
+  const didKey = resolveDID(ownerDid)
+  const publicKeys: Record<string, Uint8Array> = ownerSigningKeys ? decodePublicKeys(ownerSigningKeys) : {}
+  // The DID is the identity anchor for the Ed25519 component: a supplied key set must agree with it.
+  if (publicKeys['ed25519'] && !bytesEqual(publicKeys['ed25519'], didKey)) {
+    return { valid: false, reason: 'signature-invalid' }
+  }
+  publicKeys['ed25519'] = didKey
+  const requirePQ = !!ownerSigningKeys && isPostQuantumSuite(ownerSigningKeys.suite)
+
+  const sigValid = await verifyWithSuite(canonical, grant.ownerSig, publicKeys,
+    requirePQ ? { acceptSuites: postQuantumSuites() } : {})
   if (!sigValid) return { valid: false, reason: 'signature-invalid' }
 
   return { valid: true }
@@ -137,9 +166,10 @@ export async function createPushGrant(options: {
   purpose: string
   expiresAt: Date | null
   ownerDid: string
-  ownerPrivateKey: Uint8Array
-  ownerPublicKey: Uint8Array
-  encryptionKey: Uint8Array
+  ownerKeys: SuiteKeys
+  /** Exactly one of: a symmetric key shared out of band, or the recipient's KEM public key. */
+  encryptionKey?: Uint8Array
+  recipientPublicKey?: Uint8Array
 }): Promise<PushGrantResult> {
   const claims: Claim[] = options.claimIds.map(id => options.vault.getClaim(id))
 
@@ -148,9 +178,9 @@ export async function createPushGrant(options: {
     granteeRef: options.granteeRef,
     purpose: options.purpose,
     expiresAt: options.expiresAt,
-    ownerPrivateKey: options.ownerPrivateKey,
-    ownerPublicKey: options.ownerPublicKey,
+    ownerKeys: options.ownerKeys,
     encryptionKey: options.encryptionKey,
+    recipientPublicKey: options.recipientPublicKey,
   })
 
   // Backfill ownerId from vault
@@ -173,6 +203,13 @@ export function revokeGrant(vault: Vault, grantId: string): void {
 }
 
 // ── Internal ──────────────────────────────────────────────────────────────────
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i]
+  return diff === 0
+}
 
 function canonicalGrantPayload(fields: {
   id: string

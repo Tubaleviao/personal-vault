@@ -308,19 +308,17 @@ Every grant is signed with your Ed25519 private key. `validateGrant()` re-verifi
 
 ### Quantum computing considerations
 
-A sufficiently large quantum computer would affect different parts of the stack differently.
+A large quantum computer breaks elliptic-curve cryptography (Shor) but only weakens symmetric cryptography and hashes (Grover roughly halves their strength).
 
-**Safe (or safe enough):**
-- XChaCha20-Poly1305 — symmetric encryption. Grover's algorithm halves effective key length, leaving ~128-bit quantum security. This is considered sufficient.
-- scrypt + SHA-256 — same reasoning. The derived key and hashes retain ~128-bit quantum security.
+**Already safe:** the vault blob. XChaCha20-Poly1305 with a 256-bit key and scrypt/SHA-256 keep ~128-bit security against a quantum attacker. In practice your passphrase strength is the real limit, as it is today.
 
-**Vulnerable:**
-- Ed25519 — asymmetric/elliptic-curve cryptography. Shor's algorithm can break it efficiently on a large enough quantum computer. Ed25519 is used for DID identity keys, grant signatures, and sharing bundle signatures.
+**Hybrid post-quantum (Ed25519 + ML-DSA-65):** grant signatures and push-bundle signatures. A hybrid signature is valid only if *both* the Ed25519 and the ML-DSA-65 (FIPS 204) components verify, so it holds while either algorithm is unbroken. Both keys derive from your 12-word recovery phrase: nothing new to back up, and your `did:key` does not change. Vaults created before this change get their ML-DSA public key recorded the next time you unlock with the recovery phrase.
 
-**The "harvest now, decrypt later" threat:**
-An adversary can copy your encrypted vault blob today and wait for quantum hardware to mature. The vault blob itself remains protected (symmetric crypto), but Ed25519-signed artifacts — grants, sharing bundles, DID-linked claims — could be broken or forged retroactively.
+**Hybrid post-quantum encryption (X-Wing = X25519 + ML-KEM-768):** a push bundle can be sealed to a recipient's public key instead of a shared symmetric key, so a recorded bundle cannot be decrypted later with a quantum computer ("harvest now, decrypt later").
 
-*No quantum computer today can break 256-bit ECC. This is a future risk, not a present one. It becomes relevant if your data needs to stay confidential for 10+ years.*
+**Still classical (Ed25519 only):** the `did:key` identifier itself, SD-JWT issuance and Ed25519Signature2020 VC proofs. These are external formats; they will move once PQ `did:key` multicodecs and JOSE/COSE ML-DSA algorithm identifiers are final.
+
+**Crypto agility:** all asymmetric algorithms live behind one registry (`src/algorithms.ts`). Signatures, public-key sets and sealed envelopes carry the id of the suite that produced them (`pv-sig.ed25519+ml-dsa-65.…`, `kem: "x-wing"`). Adding or replacing an algorithm is a registry entry plus a new default suite; old suites keep verifying, and verifiers can refuse classical-only suites to prevent downgrades.
 
 ---
 
@@ -332,8 +330,10 @@ An adversary can copy your encrypted vault blob today and wait for quantum hardw
 | STRIDE threat model document | ✅ Done | `THREAT_MODEL.md` covers all trust boundaries, attacker capabilities, and mitigations |
 | SD-JWT full spec conformance | ✅ Done | `issueSDJWT()` / `verifySDJWT()` implement the compact `~`-separated format with per-claim salt disclosures and SHA-256 digests |
 | VC proof verification in `importVC()` | ✅ Done | `verifyVCProof()` checks Ed25519Signature2020 proofs; claims get `verification: 'verified'` only on a valid cryptographic check |
-| Replace Ed25519 with a post-quantum signature scheme | Planned | ML-DSA (FIPS 204 / CRYSTALS-Dilithium) is the recommended target — lattice-based, NIST-standardized, drop-in replacement for signing |
-| Hybrid signatures during migration | Planned | Sign with both Ed25519 + ML-DSA; both must verify. Protects against classical and quantum attackers simultaneously during the transition period |
+| Hybrid post-quantum signatures | ✅ Done | Grants and bundles are signed Ed25519 + ML-DSA-65 (FIPS 204); both must verify. Legacy Ed25519 signatures still verify unless the verifier knows the signer has PQ keys |
+| Hybrid post-quantum key encapsulation | ✅ Done | Bundles can be sealed to a recipient with X-Wing (X25519 + ML-KEM-768, FIPS 203) |
+| Crypto-agile algorithm registry | ✅ Done | `src/algorithms.ts`; self-describing signatures and envelopes |
+| Post-quantum DID / SD-JWT / VC proofs | Planned | Waiting on final ML-DSA multicodec and JOSE/COSE identifiers |
 | External cryptography review | Planned | Independent audit of the crypto primitives and their usage before any production deployment |
 
 ---

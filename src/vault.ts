@@ -18,6 +18,8 @@ import {
   bytesToBase64url, base64urlToBytes,
 } from './crypto'
 import type { EncryptedBlob } from './crypto'
+import type { SuitePublicKeys } from './algorithms'
+import { resolveDID, publicKeyToDID } from './did'
 
 // ── Types mirroring the newel schema ────────────────────────────────────────
 
@@ -105,6 +107,13 @@ interface VaultState {
     did: string
     displayName: string | null
     createdAt: string
+    /**
+     * Public keys of the owner's hybrid signing suite (Ed25519 + ML-DSA-65).
+     * Absent in vaults created before post-quantum support; backfilled on the
+     * first unlock that supplies the recovery phrase. Stored inside the
+     * encrypted state, so a quantum attacker cannot swap it.
+     */
+    signingKeys?: SuitePublicKeys
   }
   claims: Record<string, Claim>
   /** claimId → deletion time. Lets a merge tell "deleted here" from "never seen here". */
@@ -134,6 +143,17 @@ export interface PersistedVault {
   encrypted: EncryptedBlob
 }
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** The Ed25519 component of a signing suite must be the key the owner DID encodes. */
+function assertKeysMatchDid(keys: SuitePublicKeys, did: string): void {
+  const ed = keys.keys['ed25519']
+  if (!ed) return  // a suite without Ed25519 is not tied to the did:key
+  if (bytesToBase64url(resolveDID(did)) !== ed) {
+    throw new Error('Signing keys do not belong to the vault owner DID')
+  }
+}
+
 // ── Vault class ──────────────────────────────────────────────────────────────
 
 export class Vault {
@@ -155,6 +175,7 @@ export class Vault {
     did: string
     displayName?: string
     mnemonicCommitment: string
+    signingKeys?: SuitePublicKeys
   }): Promise<Vault> {
     const salt = generateSalt()
     const masterKey = await deriveKey(options.passphrase, salt, SCRYPT_N_DEFAULT)
@@ -178,12 +199,14 @@ export class Vault {
         did: options.did,
         displayName: options.displayName ?? null,
         createdAt: new Date().toISOString(),
+        ...(options.signingKeys ? { signingKeys: options.signingKeys } : {}),
       },
       claims: {},
       grants: {},
       auditLog: [],
     }
 
+    if (options.signingKeys) assertKeysMatchDid(options.signingKeys, options.did)
     const vault = new Vault(state, masterKey, header)
     vault._appendAudit('vault-unlocked', 'system', null, null)
     return vault
@@ -380,6 +403,11 @@ export class Vault {
     const local = this._state
     const remote = other._state
 
+    // Carry PQ signing keys over from a copy that already has them (same owner, so same DID).
+    if (!local.owner.signingKeys && remote.owner.signingKeys && remote.owner.did === local.owner.did) {
+      local.owner.signingKeys = remote.owner.signingKeys
+    }
+
     const tombstones: Record<string, string> = { ...remote.deletedClaims }
     for (const [id, t] of Object.entries(local.deletedClaims ?? {})) {
       if (!tombstones[id] || t > tombstones[id]) tombstones[id] = t
@@ -493,6 +521,31 @@ export class Vault {
   get owner() {
     this._assertUnlocked()
     return { ...this._state.owner }
+  }
+
+  /**
+   * Record the owner's hybrid signing public keys (backfill for vaults created
+   * before post-quantum support). The Ed25519 component must match the owner
+   * DID. Returns true when the state changed (caller should seal).
+   *
+   * Only call this with keys derived from a recovery phrase that was checked
+   * against header.mnemonicCommitment. A vault with no owner DID (older
+   * extension builds never stored one) takes its DID from these keys.
+   */
+  setOwnerSigningKeys(keys: SuitePublicKeys): boolean {
+    this._assertUnlocked()
+    let changed = false
+    if (!this._state.owner.did) {
+      const ed = keys.keys['ed25519']
+      if (!ed) throw new Error('Cannot set an owner DID without an Ed25519 key')
+      this._state.owner.did = publicKeyToDID(base64urlToBytes(ed))
+      changed = true
+    }
+    assertKeysMatchDid(keys, this._state.owner.did)
+    const current = this._state.owner.signingKeys
+    if (current && JSON.stringify(current) === JSON.stringify(keys)) return changed
+    this._state.owner.signingKeys = keys
+    return true
   }
 
   get header(): VaultHeader {

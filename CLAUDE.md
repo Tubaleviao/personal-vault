@@ -55,13 +55,22 @@ crypto.ts     — primitives only: XChaCha20-Poly1305 encrypt/decrypt, scrypt ke
                 derivation, Ed25519 sign/verify, SHA-256, base64url helpers,
                 memzero. No business logic.
 
+algorithms.ts — Crypto agility: the only module that names asymmetric
+                algorithms. Signature suites (default 'ed25519+ml-dsa-65',
+                hybrid: every component must verify), deriveSuiteKeys() from
+                the 64-byte BIP-39 seed, signWithSuite()/verifyWithSuite() with
+                self-describing 'pv-sig.<suite>.<sig>...' strings (bare base64url
+                = legacy Ed25519), and X-Wing (X25519 + ML-KEM-768)
+                sealToRecipient()/openFromSender().
+
 vault.ts      — Vault class: create/open/lock/seal (encrypted JSON blob),
                 CRUD for Claims and Grants, revokeGrant, internal
                 hash-chained audit log via _appendAudit(). The master key
                 lives only in memory while unlocked.
 
 recovery.ts   — BIP-39 mnemonic generation and restore. generateMnemonicBundle()
-                returns the 12-word phrase + Ed25519 keypair derived from it.
+                returns the 12-word phrase + Ed25519 keypair derived from it,
+                plus `signingKeys` (hybrid suite keys, see algorithms.ts).
                 Only the SHA-256 commitment is stored in VaultHeader, never
                 the phrase itself.
 
@@ -160,7 +169,10 @@ src/form-filler.ts         — Vault-side library shared by the extension.
 - **No plaintext leaves the vault.** `Claim.value` is always stored encrypted inside the vault blob. The vault blob itself is XChaCha20-Poly1305 encrypted with the scrypt-derived master key.
 - **Master key lives in memory only.** `Vault.lock()` calls `zeroKey()` before returning. After locking, the Vault object is unusable.
 - **Wrong passphrase is rejected before decryption.** `keyVerificationHash` (stored in `VaultHeader`) is checked first; the actual ciphertext is only touched after the hash matches.
-- **Grant signatures bind to the owner DID.** `createGrant()` signs the canonical grant payload with the owner Ed25519 private key. `validateGrant()` re-derives and verifies before serving any data.
+- **Grant signatures bind to the owner DID.** `createGrant()` signs the canonical grant payload with the owner's hybrid suite keys (Ed25519 component = the did:key; ML-DSA-65 public key stored in the encrypted `owner.signingKeys`). `validateGrant()` re-derives and verifies before serving any data.
+- **New signatures are always hybrid.** `signWithSuite()` refuses the legacy `ed25519` suite. Never call `sign()`/`signWithDID()` for new vault data; legacy-only verification stays for old grants/bundles.
+- **Name algorithms only in `algorithms.ts`.** To add or swap one: register it, add a suite, move `DEFAULT_SIGNATURE_SUITE`. Keep old suites registered so old signatures verify.
+- **No downgrade once PQ keys are known.** `validateGrant()` accepts only PQ suites when given `vault.owner.signingKeys`; pass them whenever available.
 - **Audit chain is tamper-evident.** Each `AuditEntry.entryHash` covers the canonical (key-sorted) JSON of that entry including `prevHash`. `verifyChain()` recomputes every hash to detect any modification.
 
 ### Crypto stack
@@ -172,6 +184,8 @@ src/form-filler.ts         — Vault-side library shared by the extension.
 | Signing / DID keys | Ed25519 | libsodium-wrappers |
 | Hashing | SHA-256 | Node built-in `crypto` |
 | Recovery phrase | BIP-39 128-bit (12 words) | bip39 |
+| PQ signatures (hybrid with Ed25519) | ML-DSA-65 (FIPS 204); SLH-DSA-SHA2-128s registered, not default | @noble/post-quantum |
+| PQ key encapsulation | X-Wing: X25519 + ML-KEM-768 (FIPS 203) | @noble/post-quantum |
 
 > **Note:** New vaults use scrypt N=65536 (2^16). Old vaults sealed at N=16384 (2^14) are read transparently via `VaultHeader.scryptN`; N below 16384 is rejected. Key derivation now uses `@noble/hashes/scrypt` instead of Node built-in `crypto`.
 
@@ -197,6 +211,7 @@ src/form-filler.ts         — Vault-side library shared by the extension.
 | Phase 3, Step 3.2.6 | ~~Sync relay (Cloudflare Worker + KV)~~ — superseded by Phase 3.5.2 | `relay/worker.ts`, `src/relay.ts` |
 | Phase 3, Step 3.3 | Security hygiene: STRIDE threat model, CI audit, scrypt N upgrade to 2^16 | `THREAT_MODEL.md`, `.github/workflows/ci.yml` |
 | Phase 3.5.2 | Cloud storage sync: `src/storage.ts`, desktop Storage screen, extension vault-file import fallback | `src/storage.ts`, `src/vault-file.ts`, `desktop/`, `extension/` |
+| Crypto | Hybrid post-quantum: Ed25519 + ML-DSA-65 signatures, X-Wing (X25519 + ML-KEM-768) sealed bundles, algorithm registry | `algorithms.ts` |
 | Phase 3.5 | Desktop app: Tauri v2 — unlock/claims/audit/sync screens, native messaging host auto-install | `desktop/` |
 
 ### Pending
@@ -207,4 +222,4 @@ src/form-filler.ts         — Vault-side library shared by the extension.
 | Phase 3.6 | Chrome Web Store publishing |
 | Phase 4 | Validation: dogfood, 10 real users, one real data consumer |
 | Phase 5 | Distribution: open-source, monetisation, eIDAS/Solid interop |
-| Crypto | Post-quantum signatures (ML-DSA), external crypto review |
+| Crypto | PQ for did:key / SD-JWT / VC proofs (blocked on standards), external crypto review |

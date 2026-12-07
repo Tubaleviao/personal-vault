@@ -466,7 +466,8 @@ function base58Decode(s: string): Uint8Array {
   return new Uint8Array([...new Uint8Array(leading), ...bytes])
 }
 
-function publicKeyToDID(publicKey: Uint8Array): string {
+/** Encode an Ed25519 public key as a did:key. */
+export function publicKeyToDID(publicKey: Uint8Array): string {
   const multikey = new Uint8Array(ED25519_MULTICODEC_PREFIX.length + publicKey.length)
   multikey.set(ED25519_MULTICODEC_PREFIX)
   multikey.set(publicKey, ED25519_MULTICODEC_PREFIX.length)

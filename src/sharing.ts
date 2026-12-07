@@ -7,27 +7,59 @@
  * Bundle format (before encryption):
  *   { grantId, granteeRef, purpose, claims: Claim[], issuedAt, expiresAt | null }
  *
- * Shareable token format:
- *   base64url(JSON({ version, nonce, ciphertext, ownerPublicKey, ownerSig, grantId }))
+ * Shareable token format: base64url(JSON(ShareableBundle)).
+ *
+ *   version '2' (created now):
+ *     { version, grantId, ownerKeys, ownerSig, nonce, ciphertext, kem?, kemCipherText? }
+ *     ownerSig  — hybrid signature (default Ed25519 + ML-DSA-65), see algorithms.ts
+ *     ownerKeys — the owner's suite public keys
+ *     kem       — present when sealed to the recipient's public key (X-Wing:
+ *                 X25519 + ML-KEM-768); absent when a symmetric key is shared
+ *                 out of band
+ *
+ *   version '1' (legacy, verify only):
+ *     { version, grantId, nonce, ciphertext, ownerPublicKey, ownerSig }
+ *     ownerSig — bare Ed25519
  *
  * The token is self-contained: the recipient can verify and decrypt it without
  * contacting any server. The ownerSig covers the canonical bundle payload,
- * proving the vault owner created it.
+ * proving the holder of ownerKeys created it. Binding ownerKeys to a person
+ * (their DID) is the recipient's job, as before.
  */
 
-import { encrypt, decrypt, sign, verify, to_base64, from_base64, strToBase64url, base64urlToStr } from './crypto'
+import { encrypt, decrypt, strToBase64url, base64urlToStr, base64urlToBytes } from './crypto'
+import {
+  signWithSuite, verifyWithSuite, publicKeysOf, decodePublicKeys,
+  sealToRecipient, openFromSender, isPostQuantumSuite, DEFAULT_KEM, LEGACY_SIGNATURE_SUITE,
+} from './algorithms'
+import type { SuiteKeys, SuitePublicKeys } from './algorithms'
 import type { Claim, Grant } from './vault'
 
 // ── Public types ─────────────────────────────────────────────────────────────
 
-export interface ShareableBundle {
-  version: '1'
+export interface ShareableBundleV2 {
+  version: '2'
   grantId: string
   nonce: string           // base64url — XChaCha20 nonce for ciphertext
   ciphertext: string      // base64url — encrypted BundlePayload JSON
-  ownerPublicKey: string  // base64url — Ed25519 public key
-  ownerSig: string        // base64url — signature over canonical payload
+  ownerKeys: SuitePublicKeys
+  ownerSig: string        // hybrid signature string over canonical payload
+  /** KEM id when sealed to a recipient public key (e.g. 'x-wing'). */
+  kem?: string
+  kemCipherText?: string  // base64url
 }
+
+/** Legacy format: Ed25519 only. Still accepted by verifyBundle(). */
+export interface ShareableBundleV1 {
+  version: '1'
+  grantId: string
+  nonce: string
+  ciphertext: string
+  ownerPublicKey: string  // base64url — Ed25519 public key
+  ownerSig: string        // base64url — Ed25519 signature over canonical payload
+}
+
+export type ShareableBundle = ShareableBundleV2 | ShareableBundleV1
 
 export interface BundlePayload {
   grantId: string
@@ -49,6 +81,10 @@ export interface BundlePayload {
 
 export interface VerificationResult {
   ok: true
+  /** Signature suite of ownerSig; 'ed25519' means the bundle is not quantum-safe. */
+  signatureSuite: string
+  /** The keys that signed the bundle. Compare with the owner you expect. */
+  ownerKeys: SuitePublicKeys
   grantId: string
   granteeRef: string
   purpose: string
@@ -69,16 +105,22 @@ export interface CreateBundleOptions {
   granteeRef: string
   purpose: string
   expiresAt: Date | null
-  ownerPrivateKey: Uint8Array
-  ownerPublicKey: Uint8Array
-  encryptionKey: Uint8Array
+  ownerKeys: SuiteKeys
+  /** Exactly one of: a symmetric key shared out of band, or the recipient's KEM public key. */
+  encryptionKey?: Uint8Array
+  recipientPublicKey?: Uint8Array
+  /** KEM for recipientPublicKey. Defaults to DEFAULT_KEM ('x-wing'). */
+  kem?: string
 }
 
 /**
  * Build an encrypted, signed push bundle from a list of claims.
  * Returns a ShareableBundle ready to serialise as a QR / link token.
  */
-export async function createBundle(opts: CreateBundleOptions): Promise<{ bundle: ShareableBundle; grant: Grant }> {
+export async function createBundle(opts: CreateBundleOptions): Promise<{ bundle: ShareableBundleV2; grant: Grant }> {
+  if (!!opts.encryptionKey === !!opts.recipientPublicKey) {
+    throw new Error('createBundle needs exactly one of encryptionKey or recipientPublicKey')
+  }
   const grantId = globalThis.crypto.randomUUID()
   const now = new Date().toISOString()
   const ownerId = '(caller supplies in grant)'
@@ -104,17 +146,16 @@ export async function createBundle(opts: CreateBundleOptions): Promise<{ bundle:
   const canonical = JSON.stringify(sortKeys(payload))
   const canonicalBytes = new TextEncoder().encode(canonical)
 
-  const ownerSig = await sign(canonicalBytes, opts.ownerPrivateKey)
-  const encrypted = await encrypt(canonicalBytes, opts.encryptionKey)
-  const ownerPublicKeyB64 = await to_base64(opts.ownerPublicKey)
+  const ownerSig = await signWithSuite(canonicalBytes, opts.ownerKeys)
 
-  const bundle: ShareableBundle = {
-    version: '1',
-    grantId,
-    nonce: encrypted.nonce,
-    ciphertext: encrypted.ciphertext,
-    ownerPublicKey: ownerPublicKeyB64,
-    ownerSig,
+  let bundle: ShareableBundleV2
+  const base = { version: '2' as const, grantId, ownerKeys: publicKeysOf(opts.ownerKeys), ownerSig }
+  if (opts.recipientPublicKey) {
+    const env = await sealToRecipient(canonicalBytes, opts.recipientPublicKey, opts.kem ?? DEFAULT_KEM)
+    bundle = { ...base, nonce: env.nonce, ciphertext: env.ciphertext, kem: env.kem, kemCipherText: env.kemCipherText }
+  } else {
+    const encrypted = await encrypt(canonicalBytes, opts.encryptionKey!)
+    bundle = { ...base, nonce: encrypted.nonce, ciphertext: encrypted.ciphertext }
   }
 
   const grant: Grant = {
@@ -157,24 +198,58 @@ export function decodeToken(token: string): ShareableBundle | null {
 
 // ── Verification (recipient side) ─────────────────────────────────────────────
 
+export interface VerifyBundleOptions {
+  /**
+   * Reject legacy (v1, Ed25519-only) bundles. Turn on once senders have
+   * upgraded: a quantum attacker could forge a classical-only bundle.
+   */
+  requirePostQuantum?: boolean
+}
+
 /**
  * Verify and decrypt a ShareableBundle.
- * The decryption key must be shared out-of-band with the recipient,
- * or derived from the token for public bundles.
+ * `key` is the symmetric key shared out of band, or — for a bundle sealed to
+ * the recipient (bundle.kem set) — the recipient's KEM secret key.
  */
 export async function verifyBundle(
   bundle: ShareableBundle,
-  decryptionKey: Uint8Array,
+  key: Uint8Array,
+  options: VerifyBundleOptions = {},
 ): Promise<VerificationResult | VerificationFailure> {
+  if (bundle?.version !== '1' && bundle?.version !== '2') return { ok: false, reason: 'malformed' }
+  if (bundle.version === '1' && options.requirePostQuantum) return { ok: false, reason: 'signature-invalid' }
+
   let plaintext: Uint8Array
   try {
-    plaintext = await decrypt({ nonce: bundle.nonce, ciphertext: bundle.ciphertext }, decryptionKey)
+    if (bundle.version === '2' && bundle.kem) {
+      if (!bundle.kemCipherText) return { ok: false, reason: 'malformed' }
+      plaintext = await openFromSender(
+        { kem: bundle.kem, kemCipherText: bundle.kemCipherText, nonce: bundle.nonce, ciphertext: bundle.ciphertext },
+        key,
+      )
+    } else {
+      plaintext = await decrypt({ nonce: bundle.nonce, ciphertext: bundle.ciphertext }, key)
+    }
   } catch {
     return { ok: false, reason: 'decryption-failed' }
   }
 
-  const ownerPublicKey = await from_base64(bundle.ownerPublicKey)
-  const sigValid = await verify(plaintext, bundle.ownerSig, ownerPublicKey)
+  let ownerKeys: SuitePublicKeys
+  let publicKeys: Record<string, Uint8Array>
+  try {
+    ownerKeys = bundle.version === '1'
+      ? { suite: LEGACY_SIGNATURE_SUITE, keys: { ed25519: bundle.ownerPublicKey } }
+      : bundle.ownerKeys
+    publicKeys = decodePublicKeys(ownerKeys)
+    if (bundle.version === '1') base64urlToBytes(bundle.ownerSig)  // v1 sigs are bare base64url
+  } catch {
+    return { ok: false, reason: 'malformed' }
+  }
+  if (options.requirePostQuantum && !isPostQuantumSuite(ownerKeys.suite)) return { ok: false, reason: 'signature-invalid' }
+  // v1: only bare Ed25519 is acceptable. v2: only the suite the bundle declares.
+  const acceptSuites = [ownerKeys.suite]
+  if (bundle.version === '1' && bundle.ownerSig.startsWith('pv-sig.')) return { ok: false, reason: 'signature-invalid' }
+  const sigValid = await verifyWithSuite(plaintext, bundle.ownerSig, publicKeys, { acceptSuites })
   if (!sigValid) return { ok: false, reason: 'signature-invalid' }
 
   let payload: BundlePayload
@@ -190,6 +265,8 @@ export async function verifyBundle(
 
   return {
     ok: true,
+    signatureSuite: ownerKeys.suite,
+    ownerKeys,
     grantId: payload.grantId,
     granteeRef: payload.granteeRef,
     purpose: payload.purpose,

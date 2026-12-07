@@ -17,7 +17,7 @@ A signed consent record: which claims are shared with which party, for what purp
 | `mode` | enum (`push`, `pull`) | yes |  | push = encrypted bundle handed to grantee; pull = relay serves on request |
 | `singleUse` | boolean | yes |  | If true, grant is automatically revoked after first access |
 | `expiresAt` | timestamp | no |  | Hard expiry; null means no expiry for pull grants |
-| `ownerSig` | string | yes |  | Ed25519 signature over the canonical grant payload, base64url |
+| `ownerSig` | string | yes |  | Signature over the canonical grant payload: hybrid "pv-sig.<suite>.<sig>..." (default Ed25519 + ML-DSA-65), or legacy bare Ed25519 base64url |
 | `status` | enum (`active`, `revoked`, `expired`) | yes |  |  |
 | `createdAt` | timestamp | yes |  |  |
 | `revokedAt` | timestamp | no |  |  |

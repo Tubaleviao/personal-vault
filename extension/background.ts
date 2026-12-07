@@ -40,6 +40,7 @@ import { mergeOrImport } from '../src/merge'
 import type { PersistedVault } from '../src/vault'
 import { generateMnemonicBundle, restoreFromMnemonic, verifyMnemonicCommitment } from '../src/recovery'
 import { didFromSeed } from '../src/did'
+import { publicKeysOf, wipeSuiteKeys } from '../src/algorithms'
 import { isNativeHostAvailable, nativeReadVault, nativeWriteVault, nativeListVaults, nativeDeleteVault } from './nativeHost'
 
 // ── Native host availability (cached per service-worker lifetime) ──────────────
@@ -221,12 +222,22 @@ async function handleMessage(
           }
           ownerPrivateKey = bundle.keypair.privateKey
           ownerPublicKey = bundle.keypair.publicKey
+          // Backfill post-quantum signing keys for vaults created before PQ support.
+          try {
+            if (vault.setOwnerSigningKeys(publicKeysOf(bundle.signingKeys))) {
+              await saveVaultBlob(await vault.seal())
+            }
+          } catch (e) {
+            console.warn('[pv] could not record PQ signing keys', e)
+          } finally {
+            wipeSuiteKeys(bundle.signingKeys)
+          }
         }
       }
 
       session = {
         vault,
-        ownerDid: vault.owner.did,
+        ownerDid: vault.owner.did,  // read after the backfill above
         ownerPrivateKey,
         ownerPublicKey,
       }
@@ -277,9 +288,11 @@ async function handleMessage(
 
       const vault = await Vault.create({
         passphrase: message.passphrase,
-        did: didDoc.id,
+        did: didDoc.did,
         mnemonicCommitment: bundle.mnemonicCommitment,
+        signingKeys: publicKeysOf(bundle.signingKeys),
       })
+      wipeSuiteKeys(bundle.signingKeys)
 
       const blob = await vault.seal()
 
@@ -294,12 +307,12 @@ async function handleMessage(
 
       session = {
         vault,
-        ownerDid: didDoc.id,
+        ownerDid: didDoc.did,
         ownerPrivateKey: bundle.keypair.privateKey,
         ownerPublicKey: bundle.keypair.publicKey,
       }
 
-      sendResponse({ type: 'CREATE_RESULT', ok: true, mnemonic: bundle.mnemonic, ownerDid: didDoc.id, activeSource: targetSource })
+      sendResponse({ type: 'CREATE_RESULT', ok: true, mnemonic: bundle.mnemonic, ownerDid: didDoc.did, activeSource: targetSource })
     } catch (err) {
       sendResponse({ type: 'CREATE_RESULT', ok: false, error: String(err) })
     }

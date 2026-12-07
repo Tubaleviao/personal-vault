@@ -15,20 +15,20 @@
     "dist"
   ],
   "scripts": {
-    "build":                "tsc",
-    "test":                "node -r ./node_modules/tsx/dist/cjs/index.cjs --test tests/*.test.ts",
-    "validate":             "quoin validate    -s ./src/fabric.ts",
-    "inspect":              "quoin inspect     -s ./src/fabric.ts",
-    "generate":             "quoin generate    -c ./newel.config.ts",
-    "diff":                 "quoin diff        -c ./newel.config.ts",
-    "check-drift":          "quoin check-drift -c ./newel.config.ts",
-    "extension:build":      "node extension/build.mjs",
-    "extension:watch":      "node extension/build.mjs --watch",
-    "extension:package":    "node -r ./node_modules/tsx/dist/cjs/index.cjs scripts/package-extension.ts",
-    "native-host:build":    "cd native-host && cargo build --release",
-    "native-host:install":  "npm run native-host:build && { . ./.env.local 2>/dev/null; ./native-host/install.sh ${EXTENSION_ID:+--extension-id $EXTENSION_ID}; }",
-    "desktop:dev":          "cd desktop && npm run tauri dev",
-    "desktop:build":        "cd desktop && npm run tauri build"
+    "build": "tsc",
+    "test": "node -r ./node_modules/tsx/dist/cjs/index.cjs --test tests/*.test.ts",
+    "validate": "quoin validate    -s ./src/fabric.ts",
+    "inspect": "quoin inspect     -s ./src/fabric.ts",
+    "generate": "quoin generate    -c ./newel.config.ts",
+    "diff": "quoin diff        -c ./newel.config.ts",
+    "check-drift": "quoin check-drift -c ./newel.config.ts",
+    "extension:build": "node extension/build.mjs",
+    "extension:watch": "node extension/build.mjs --watch",
+    "extension:package": "node -r ./node_modules/tsx/dist/cjs/index.cjs scripts/package-extension.ts",
+    "native-host:build": "cd native-host && cargo build --release",
+    "native-host:install": "npm run native-host:build && { . ./.env.local 2>/dev/null; ./native-host/install.sh ${EXTENSION_ID:+--extension-id $EXTENSION_ID}; }",
+    "desktop:dev": "cd desktop && npm run tauri dev",
+    "desktop:build": "cd desktop && npm run tauri build"
   },
   "keywords": [
     "personal-data",
@@ -43,20 +43,22 @@
   "license": "MIT",
   "dependencies": {
     "@newel/core": "^0.0.1",
-    "@newel/generator-typescript": "^0.0.1",
-    "@newel/generator-openapi": "^0.0.1",
-    "@newel/generator-sql": "^0.0.1",
     "@newel/generator-docs": "^0.0.1",
     "@newel/generator-jsonschema": "^0.0.1",
-    "@newel/generator-rdf": "^0.0.1",
+    "@newel/generator-openapi": "^0.0.1",
     "@newel/generator-owl": "^0.0.1",
-    "libsodium-wrappers": "^0.7.13",
-    "bip39": "^3.1.0"
+    "@newel/generator-rdf": "^0.0.1",
+    "@newel/generator-sql": "^0.0.1",
+    "@newel/generator-typescript": "^0.0.1",
+    "@noble/hashes": "^1.8.2",
+    "@noble/post-quantum": "^0.7.1",
+    "bip39": "^3.1.0",
+    "libsodium-wrappers": "^0.7.13"
   },
   "devDependencies": {
     "@types/libsodium-wrappers": "^0.7.14",
     "@types/node": "^20.0.0",
-    "typescript": "^5.4.0",
-    "tsx": "^4.23.0"
+    "tsx": "^4.23.0",
+    "typescript": "^5.4.0"
   }
 }
