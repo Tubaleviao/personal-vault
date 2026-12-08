@@ -17,7 +17,7 @@
  *     held in memory alongside the Vault instance.
  *
  * NOTE: This module imports from the compiled JS output of the vault library.
- * In the extension build step (see extension/README.md) a bundler (esbuild)
+ * In the extension build step (see extension/build.mjs) a bundler (esbuild)
  * resolves these paths. The import paths reference the source directly for
  * clarity; the build config maps them to the compiled bundle.
  */

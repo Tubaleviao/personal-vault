@@ -1,17 +1,7 @@
-# Personal Data Vault — Roadmap
+# Roadmap archive — completed steps
 
-A step-by-step plan for building a user-owned personal data store with granular, revocable consent, using open standards and near-zero capital. Written for a solo developer or small team.
-
----
-
-## 0. The Core Concept
-
-One encrypted store that holds a person's data (identity attributes, documents, preferences, history). Applications never get a copy — they get **scoped, revocable, auditable access** through a consent layer. The user is the root of trust.
-
-Three pillars:
-1. **Storage** — encrypted, portable, user-controlled (self-hosted or hosted-but-encrypted).
-2. **Identity** — the user proves who they are without a central authority (DIDs + Verifiable Credentials).
-3. **Consent** — every access is an explicit grant: which fields, which app, what duration, revocable anytime, logged.
+Completed phases moved out of [ROADMAP.md](ROADMAP.md) to keep it short. Kept for the design rationale.
+Open items that were still listed in these phases now live in ROADMAP.md.
 
 ---
 
@@ -86,7 +76,7 @@ The Cloudflare Worker relay is being removed. Sync will instead write the encryp
 - [x] Desktop: write to storage path on every vault seal; read from it on startup when local copy absent/older (`tauriVault.ts` `writeVaultFile` / `readVaultFileSynced`)
 - [x] Extension: remove relay URL input from popup; add vault file import button for the no-desktop-app fallback (`IMPORT_VAULT_FILE`; unlocked → merge, locked → restore into empty browser slot; `src/vault-file.ts`)
 - [x] Update `CLAUDE.md` module map and invariants
-- [x] Update `THREAT_MODEL.md` — remove relay threat surface, add cloud provider and flash drive threat entries
+- [x] Update [THREAT_MODEL.md](THREAT_MODEL.md) — remove relay threat surface, add cloud provider and flash drive threat entries
 - [x] Update `README.md` — remove relay setup instructions, document cloud storage setup
 
 ---
@@ -95,10 +85,10 @@ The Cloudflare Worker relay is being removed. Sync will instead write the encryp
 
 ### Step 3.3 — Security hygiene
 
-- [x] STRIDE threat model document — `THREAT_MODEL.md` covers all trust boundaries, mitigations, and open risks
+- [x] STRIDE threat model document — [THREAT_MODEL.md](THREAT_MODEL.md) covers all trust boundaries, mitigations, and open risks
 - [x] `npm audit` in CI — `.github/workflows/ci.yml` runs audit + `tsc --noEmit` + extension build on every push/PR
 - [x] Upgrade scrypt N from 2^14 to 2^16 — `VaultHeader.scryptN` stores the parameter; old vaults fall back to 16384 transparently
-- [x] Plan for external cryptography review before public launch — `CRYPTO_REVIEW_PLAN.md` defines scope, preconditions, deliverables and funding path (NLnet/NGI); the review itself still needs funding. Open risk stays in `THREAT_MODEL.md`
+- [x] Plan for external cryptography review before public launch — [CRYPTO_REVIEW_PLAN.md](CRYPTO_REVIEW_PLAN.md) defines scope, preconditions, deliverables and funding path (NLnet/NGI); the review itself still needs funding. Open risk stays in [THREAT_MODEL.md](THREAT_MODEL.md)
 - [x] SD-JWT full spec conformance — `issueSDJWT()` / `verifySDJWT()` in `did.ts` implement the compact `~`-separated format with per-claim salt disclosures and SHA-256 digests; `frameSDJWT()` kept as a deprecated wrapper
 - [x] VC proof verification in `importVC()` — `verifyVCProof()` checks Ed25519Signature2020 proofs; claims get `verification: 'verified'` only on a valid cryptographic check, `'none'` otherwise
 
@@ -281,16 +271,6 @@ locale-aware field matching. Adding a language afterwards is data-only.
 
 ---
 
-## Phase 4 — Validation
-
-**Step 4.1 — Dogfood.** Use it for every form/application you fill for a month. Log friction.
-
-**Step 4.2 — 10 real users.** Friends/family in your wedge scenario. Watch them onboard without helping. The passphrase/recovery step is where consumer crypto products die — iterate there until a non-technical user succeeds unassisted.
-
-**Step 4.3 — One real consumer of the data.** Convince a single counterpart (a landlord, a clinic, an HR person, a community org) to accept a vault bundle instead of emailed PDFs. One real-world acceptance validates the model more than 100 users.
-
----
-
 ## Phase 3.5.1 — Vault Discovery & Selection ✅
 
 Currently the extension and desktop app can each have separate vaults (one in `chrome.storage.local`, one in `vault.json`) with no way to reconcile them. This step fixes that with a proper vault picker.
@@ -324,56 +304,21 @@ Currently the extension and desktop app can each have separate vaults (one in `c
 
 ---
 
-## Phase 3.6 — Chrome Web Store Publishing
+---
 
-Publishing to the Web Store gives the extension a permanent, public extension ID — different from the dev ID derived from the `key` in `manifest.json`.
+## Phase 3.6 — Chrome Web Store Publishing (done part)
 
-### Steps
-
-- [ ] **Create a Chrome Web Store developer account** ($5 one-time fee at [chrome.google.com/webstore/devconsole](https://chrome.google.com/webstore/devconsole))
 - [x] **Build the extension for submission** — `npm run extension:package` builds and writes `extension/personal-vault-extension-<version>.zip` (`scripts/package-extension.ts`; the dev-only `key` is stripped from the zipped manifest)
-- [ ] **Submit for review** — upload the zip, fill in store listing (description, screenshots, privacy policy URL)
-- [ ] **After approval: update the extension ID**
-  - The Web Store assigns a new permanent ID (e.g. `abcdefghijklmnopabcdefghijklmnop`)
-  - Remove the `"key"` field from `extension/manifest.json` (the Web Store manages the key; keeping it causes a submission error)
-  - Update `native-host/com.personal_vault.json` → replace `allowed_origins` with the new store ID
-  - Update `install_native_host()` in `desktop/src-tauri/src/commands.rs` if the manifest is embedded rather than read from the bundle
-  - Run `node desktop/build-native-host.mjs` to re-stage the updated manifest, then cut a new desktop app release so existing users get the updated native host manifest automatically on next launch
-- [ ] **Keep the dev ID working alongside the store ID** during the transition by listing both origins in `com.personal_vault.json`:
-  ```json
-  "allowed_origins": [
-    "chrome-extension://fbhiaoeemhfdnjhilpdnpehdljhehffk/",
-    "chrome-extension://<STORE_ID>/"
-  ]
-  ```
-- [ ] **Auto-update policy** — once on the Web Store, Chrome auto-updates the extension; the desktop app must also be on an auto-update path (Tauri updater or platform package manager) so the native host manifest stays in sync
 
----
+## Phase 5.3 — Interop imports (done part)
 
-## Phase 5 — Distribution & Sustainability
+- [x] Browser autofill import — Google Takeout `Autofill.json` and header-row CSV (`src/import.ts`)
+- [x] VC wallet exports — single VC, array, or VP wrapper (`src/import-vc.ts`)
+- [x] vCard (.vcf) — Google Takeout Contacts / Apple Contacts (`src/import-vcard.ts`)
+- [x] Apple Wallet passes (.pkpass) — holder name/email/phone only (`src/import-pkpass.ts`)
 
-**Step 5.1 — Open-source the core.** The trust story ("we can't see your data — check the code") is your only viable marketing without capital. License: AGPL for the client/relay, permissive (MIT/Apache) for the verifier SDK — you want third parties to embed the verifier freely.
+## Crypto — hybrid post-quantum (done)
 
-**Step 5.2 — Monetization options that don't betray the model:**
-- Hosted encrypted sync/backup subscription (you host ciphertext; convenience fee).
-- Paid verifier SDK support for businesses that accept vault data.
-- Grants: NLnet, NGI (EU Next Generation Internet), Open Tech Fund — these funds explicitly target user-sovereignty projects and fund solo developers (typically €5k–50k).
-
-**Step 5.3 — Interop as growth.** *(✅ browser autofill import — Google Takeout `Autofill.json` and header-row CSV — in `src/import.ts`; VC wallet exports (single VC, array, or VP wrapper) in `src/import-vc.ts`; vCard (.vcf) contact cards — Google Takeout Contacts / Apple Contacts — in `src/import-vcard.ts`; Apple Wallet passes (.pkpass, holder name/email/phone fields only, issuer back fields skipped) in `src/import-pkpass.ts`.)* Implement import from: browser autofill data, Google Takeout, Apple Wallet passes, existing VC wallets. Every import removes onboarding friction. Later, target eIDAS wallet interop — when EU wallets ship broadly, being the "everything else" vault beside the government identity wallet is a real position.
-
-**Step 5.4 — Grow into the adjacent products:** Form-Filler Twin is the wedge; Reputation Passport and Digital Estate Executor are natural v2/v3 layers on the same vault core.
-
----
-
-## Risks & Honest Warnings
-
-- **Chicken-and-egg is the real boss fight.** Tech is the easy 20%. Mitigation: the wedge must deliver value with zero third-party adoption (form-filling does; "apps query your vault" does not).
-- **Key loss = data loss.** You chose no backdoor; users will lose passphrases. Invest heavily in recovery UX (social recovery / printed recovery kit).
-- **Regulatory:** you're intentionally *not* a data controller for vault contents (you can't read them) — get a one-time legal sanity check on GDPR/CCPA positioning when you have revenue.
-- **Don't over-standardize early.** Ship the wedge; align to Solid/eIDAS interop only when someone actually asks for it.
-
-## Rough Budget
-
-- Domain: < $10/year (optional — no relay server needed)
-- Tauri desktop app distribution: free (no app store fees for self-distribution)
-- Later: security audit ($5k–15k, fund via grants)
+- [x] Crypto-agile algorithm registry `src/algorithms.ts`; self-describing `pv-sig.<suite>.…` signatures
+- [x] Grants and push bundles signed Ed25519 + ML-DSA-65 (FIPS 204); both must verify; downgrade refused once PQ keys known
+- [x] Bundles can be sealed to a recipient with X-Wing (X25519 + ML-KEM-768, FIPS 203)

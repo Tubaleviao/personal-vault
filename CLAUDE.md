@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A user-owned personal data vault: one encrypted store for identity attributes, documents, and preferences. Applications never get a copy — they get scoped, revocable, auditable access through a consent layer. The user is the root of trust.
 
-The implementation guide lives in `personal-data-vault-implementation-guide.md`.
+Docs live in `docs/`: `ROADMAP.md` (open work only), `roadmap-archive.md` (completed steps), `USAGE.md`, `THREAT_MODEL.md`, `CRYPTO_REVIEW_PLAN.md`.
 
 ---
 
@@ -200,31 +200,4 @@ src/form-filler.ts         — Vault-side library shared by the extension.
 
 ## Implementation status
 
-### Done
-
-| Step | What | Module |
-|---|---|---|
-| Phase 2, Steps 2.2–2.5 | Data model, consent protocol, identity layer, system diagram | `src/fabric.ts` + `src/generated/` |
-| Phase 3, Step 3.1 | Stack selection, project scaffold | `package.json`, `newel.config.ts` |
-| Phase 3, Step 3.2.1 | Vault core: create/open/lock, claims CRUD, encrypted persistence | `vault.ts`, `crypto.ts` |
-| Phase 3, Step 3.2.2 | Backup & restore via BIP-39 recovery phrase | `recovery.ts` |
-| Phase 3, Step 3.2.3 | Push sharing: signed encrypted bundle, verifier with badges | `sharing.ts` |
-| Phase 2, Step 2.3 | DID identity layer: did:key generation, VC proof verification, full SD-JWT (`issueSDJWT`/`verifySDJWT`) | `did.ts` |
-| Phase 3, Step 3.2.5 | Audit log screen data: hash chain, tamper detection, display format | `audit.ts` |
-| Phase 2, Steps 2.4 / Phase 3, Step 3.2.7 | Grant consent layer: create, sign, validate, revoke | `consent.ts` |
-| Phase 3, Step 3.2.4 | Browser extension: form-filler with per-site/per-field approval, credential capture, popup, MV3 service worker | `extension/`, `src/form-filler.ts` |
-| Phase 3, Step 3.2.6 | ~~Sync relay (Cloudflare Worker + KV)~~ — superseded by Phase 3.5.2 | `relay/worker.ts`, `src/relay.ts` |
-| Phase 3, Step 3.3 | Security hygiene: STRIDE threat model, CI audit, scrypt N upgrade to 2^16 | `THREAT_MODEL.md`, `.github/workflows/ci.yml` |
-| Phase 3.5.2 | Cloud storage sync: `src/storage.ts`, desktop Storage screen, extension vault-file import fallback | `src/storage.ts`, `src/vault-file.ts`, `desktop/`, `extension/` |
-| Crypto | Hybrid post-quantum: Ed25519 + ML-DSA-65 signatures, X-Wing (X25519 + ML-KEM-768) sealed bundles, algorithm registry | `algorithms.ts` |
-| Phase 3.5 | Desktop app: Tauri v2 — unlock/claims/audit/sync screens, native messaging host auto-install | `desktop/` |
-
-### Pending
-
-| Step | What |
-|---|---|
-| Phase 3.5.1 | Vault discovery & multi-vault picker (extension + desktop) |
-| Phase 3.6 | Chrome Web Store publishing |
-| Phase 4 | Validation: dogfood, 10 real users, one real data consumer |
-| Phase 5 | Distribution: open-source, monetisation, eIDAS/Solid interop |
-| Crypto | PQ for did:key / SD-JWT / VC proofs (blocked on standards), external crypto review |
+Future work goes in `docs/ROADMAP.md` only, never in README or here. When a step is done, move it to `docs/roadmap-archive.md` so the roadmap stays short.
