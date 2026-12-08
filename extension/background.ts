@@ -218,6 +218,7 @@ async function handleMessage(
         const bundle = await restoreFromMnemonic(message.mnemonic)
         if (bundle) {
           if (!verifyMnemonicCommitment(message.mnemonic, vault.header.mnemonicCommitment)) {
+            wipeSuiteKeys(bundle.signingKeys)
             sendResponse({ type: 'UNLOCK_RESULT', ok: false, error: 'MNEMONIC_MISMATCH' })
             return
           }
@@ -288,13 +289,17 @@ async function handleMessage(
       const bundle = await generateMnemonicBundle()
       const didDoc = await didFromSeed(bundle.keypair.privateKey.slice(0, 32))
 
-      const vault = await Vault.create({
-        passphrase: message.passphrase,
-        did: didDoc.did,
-        mnemonicCommitment: bundle.mnemonicCommitment,
-        signingKeys: publicKeysOf(bundle.signingKeys),
-      })
-      wipeSuiteKeys(bundle.signingKeys)
+      let vault: Vault
+      try {
+        vault = await Vault.create({
+          passphrase: message.passphrase,
+          did: didDoc.did,
+          mnemonicCommitment: bundle.mnemonicCommitment,
+          signingKeys: publicKeysOf(bundle.signingKeys),
+        })
+      } finally {
+        wipeSuiteKeys(bundle.signingKeys)
+      }
 
       const blob = await vault.seal()
 

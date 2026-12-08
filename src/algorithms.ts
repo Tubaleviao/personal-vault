@@ -143,19 +143,30 @@ export const SIGNATURE_SUITES: Readonly<Record<string, readonly string[]>> = Obj
 })
 
 export const LEGACY_SIGNATURE_SUITE = 'ed25519'
+/** The algorithm whose public key the owner's did:key encodes. */
+export const DID_KEY_ALGORITHM = 'ed25519'
+
+/**
+ * Own-property lookup in a registry. Suite and KEM ids come from untrusted
+ * input (signatures, bundles), so 'constructor' or '__proto__' must not
+ * resolve to Object.prototype members.
+ */
+function registryGet<T>(registry: Readonly<Record<string, T>>, id: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(registry, id) ? registry[id] : undefined
+}
 export const DEFAULT_SIGNATURE_SUITE = 'ed25519+ml-dsa-65'
 
 /** True when the suite has at least one component believed quantum-resistant. */
 export function isPostQuantumSuite(suiteId: string): boolean {
-  const algs = SIGNATURE_SUITES[suiteId]
-  return !!algs && algs.some(a => a !== 'ed25519')
+  const algs = registryGet(SIGNATURE_SUITES, suiteId)
+  return !!algs && algs.some(a => a !== DID_KEY_ALGORITHM)
 }
 
 function suiteAlgorithms(suiteId: string): SignatureAlgorithm[] {
-  const ids = SIGNATURE_SUITES[suiteId]
+  const ids = registryGet(SIGNATURE_SUITES, suiteId)
   if (!ids) throw new Error(`Unknown signature suite: ${suiteId}`)
   return ids.map(id => {
-    const alg = SIGNATURE_ALGORITHMS[id]
+    const alg = registryGet(SIGNATURE_ALGORITHMS, id)
     if (!alg) throw new Error(`Suite ${suiteId} names unknown algorithm ${id}`)
     return alg
   })
@@ -265,7 +276,7 @@ export async function verifyWithSuite(
   policy: VerifyPolicy = {},
 ): Promise<boolean> {
   const suiteId = signatureSuiteOf(signature)
-  if (!SIGNATURE_SUITES[suiteId]) return false
+  if (!registryGet(SIGNATURE_SUITES, suiteId)) return false
   if (policy.acceptSuites && !policy.acceptSuites.includes(suiteId)) return false
   const msg = toBytes(message)
 
@@ -343,7 +354,7 @@ function envelopeKey(kemId: string, sharedSecret: Uint8Array, kemCipherText: Uin
 
 /** Generate a recipient keypair for sealed sharing. Seed is optional (deterministic when given). */
 export function generateKemKeypair(kemId: string = DEFAULT_KEM, seed?: Uint8Array): KeyPair {
-  const kem = KEM_ALGORITHMS[kemId]
+  const kem = registryGet(KEM_ALGORITHMS, kemId)
   if (!kem) throw new Error(`Unknown KEM: ${kemId}`)
   return kem.keygen(seed)
 }
@@ -354,7 +365,7 @@ export async function sealToRecipient(
   recipientPublicKey: Uint8Array,
   kemId: string = DEFAULT_KEM,
 ): Promise<SealedEnvelope> {
-  const kem = KEM_ALGORITHMS[kemId]
+  const kem = registryGet(KEM_ALGORITHMS, kemId)
   if (!kem) throw new Error(`Unknown KEM: ${kemId}`)
   const { cipherText, sharedSecret } = kem.encapsulate(recipientPublicKey)
   const key = envelopeKey(kemId, sharedSecret, cipherText)
@@ -369,7 +380,7 @@ export async function sealToRecipient(
 
 /** Open a SealedEnvelope. Throws on unknown KEM or authentication failure. */
 export async function openFromSender(envelope: SealedEnvelope, recipientSecretKey: Uint8Array): Promise<Uint8Array> {
-  const kem = KEM_ALGORITHMS[envelope.kem]
+  const kem = registryGet(KEM_ALGORITHMS, envelope.kem)
   if (!kem) throw new Error(`Unknown KEM: ${envelope.kem}`)
   const ct = base64urlToBytes(envelope.kemCipherText)
   const sharedSecret = kem.decapsulate(ct, recipientSecretKey)

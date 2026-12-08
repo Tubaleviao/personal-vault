@@ -18,6 +18,7 @@
 import { resolveDID } from './did'
 import {
   signWithSuite, verifyWithSuite, decodePublicKeys, isPostQuantumSuite, postQuantumSuites,
+  DID_KEY_ALGORITHM,
 } from './algorithms'
 import type { SuiteKeys, SuitePublicKeys } from './algorithms'
 import { createBundle, encodeToken } from './sharing'
@@ -51,7 +52,7 @@ export async function createGrant(
   ownerDid: string,
   ownerKeys: SuiteKeys,
 ): Promise<SignedGrantResult> {
-  const ed = ownerKeys.keys['ed25519']
+  const ed = ownerKeys.keys[DID_KEY_ALGORITHM]
   if (ed && !bytesEqual(ed.publicKey, resolveDID(ownerDid))) {
     throw new Error('Signing keys do not belong to ownerDid')
   }
@@ -135,10 +136,10 @@ export async function validateGrant(
   const didKey = resolveDID(ownerDid)
   const publicKeys: Record<string, Uint8Array> = ownerSigningKeys ? decodePublicKeys(ownerSigningKeys) : {}
   // The DID is the identity anchor for the Ed25519 component: a supplied key set must agree with it.
-  if (publicKeys['ed25519'] && !bytesEqual(publicKeys['ed25519'], didKey)) {
+  if (publicKeys[DID_KEY_ALGORITHM] && !bytesEqual(publicKeys[DID_KEY_ALGORITHM], didKey)) {
     return { valid: false, reason: 'signature-invalid' }
   }
-  publicKeys['ed25519'] = didKey
+  publicKeys[DID_KEY_ALGORITHM] = didKey
   const requirePQ = !!ownerSigningKeys && isPostQuantumSuite(ownerSigningKeys.suite)
 
   const sigValid = await verifyWithSuite(canonical, grant.ownerSig, publicKeys,

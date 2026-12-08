@@ -31,6 +31,7 @@ import { encrypt, decrypt, strToBase64url, base64urlToStr, base64urlToBytes } fr
 import {
   signWithSuite, verifyWithSuite, publicKeysOf, decodePublicKeys,
   sealToRecipient, openFromSender, isPostQuantumSuite, DEFAULT_KEM, LEGACY_SIGNATURE_SUITE,
+  DID_KEY_ALGORITHM,
 } from './algorithms'
 import type { SuiteKeys, SuitePublicKeys } from './algorithms'
 import type { Claim, Grant } from './vault'
@@ -238,7 +239,7 @@ export async function verifyBundle(
   let publicKeys: Record<string, Uint8Array>
   try {
     ownerKeys = bundle.version === '1'
-      ? { suite: LEGACY_SIGNATURE_SUITE, keys: { ed25519: bundle.ownerPublicKey } }
+      ? { suite: LEGACY_SIGNATURE_SUITE, keys: { [DID_KEY_ALGORITHM]: bundle.ownerPublicKey } }
       : bundle.ownerKeys
     publicKeys = decodePublicKeys(ownerKeys)
     if (bundle.version === '1') base64urlToBytes(bundle.ownerSig)  // v1 sigs are bare base64url

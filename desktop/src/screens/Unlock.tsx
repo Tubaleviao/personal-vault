@@ -98,14 +98,18 @@ export default function Unlock({ onUnlocked }: Props) {
       const bundle = await generateMnemonicBundle()
       // The DID comes from the recovery phrase, so the phrase restores the identity.
       const { did } = await didFromSeed(bundle.keypair.privateKey.slice(0, 32))
-      const vault = await VaultClass.create({
-        passphrase,
-        did,
-        displayName: displayName || undefined,
-        mnemonicCommitment: bundle.mnemonicCommitment,
-        signingKeys: publicKeysOf(bundle.signingKeys),
-      })
-      wipeSuiteKeys(bundle.signingKeys)
+      let vault: Awaited<ReturnType<typeof VaultClass.create>>
+      try {
+        vault = await VaultClass.create({
+          passphrase,
+          did,
+          displayName: displayName || undefined,
+          mnemonicCommitment: bundle.mnemonicCommitment,
+          signingKeys: publicKeysOf(bundle.signingKeys),
+        })
+      } finally {
+        wipeSuiteKeys(bundle.signingKeys)
+      }
       const persisted = await vault.seal()
       const newName = uniqueVaultFilename(displayName, vaultFiles.map(f => f.name))
       setActiveVaultName(newName)
@@ -163,12 +167,15 @@ export default function Unlock({ onUnlocked }: Props) {
       if (mnemonic.trim()) {
         const bundle = await restoreFromMnemonic(mnemonic)
         if (!bundle) throw new UiError('desktop.err_invalid_phrase')
+        if (!verifyMnemonicCommitment(mnemonic, vault.header.mnemonicCommitment)) {
+          wipeSuiteKeys(bundle.signingKeys)
+          throw new UiError('error.MNEMONIC_MISMATCH')
+        }
         ;(vault as unknown as { _recoveryKeypair: unknown })._recoveryKeypair = bundle.keypair
         // Backfill post-quantum signing keys. Vaults created by older desktop builds
         // have a random DID the phrase does not control; those are left as they are.
         try {
-          if (verifyMnemonicCommitment(mnemonic, vault.header.mnemonicCommitment) &&
-              vault.setOwnerSigningKeys(publicKeysOf(bundle.signingKeys))) {
+          if (vault.setOwnerSigningKeys(publicKeysOf(bundle.signingKeys))) {
             persisted = await vault.seal()
             await writeVaultFile(persisted)
           }

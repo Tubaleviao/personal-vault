@@ -67,8 +67,14 @@ async function deriveBundleFromMnemonic(mnemonic: string): Promise<MnemonicBundl
   const seed64 = await bip39.mnemonicToSeed(mnemonic)
   const seed32 = new Uint8Array(seed64.buffer, seed64.byteOffset, 32)
   const keypair = await keypairFromSeed(seed32)
-  const signingKeys = await deriveSuiteKeys(new Uint8Array(seed64))
-  seed64.fill(0)
+  const seedCopy = new Uint8Array(seed64)
+  let signingKeys: SuiteKeys
+  try {
+    signingKeys = await deriveSuiteKeys(seedCopy)
+  } finally {
+    seedCopy.fill(0)
+    seed64.fill(0)
+  }
   const mnemonicCommitment = sha256Hex(mnemonic)
   return { mnemonic, mnemonicCommitment, keypair, signingKeys }
 }

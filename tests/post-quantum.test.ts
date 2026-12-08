@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   deriveSuiteKeys, publicKeysOf, signWithSuite, verifyWithSuite, decodePublicKeys,
   signatureSuiteOf, postQuantumSuites, generateKemKeypair, sealToRecipient, openFromSender,
-  DEFAULT_SIGNATURE_SUITE, SIGNATURE_SUITES,
+  DEFAULT_SIGNATURE_SUITE, SIGNATURE_SUITES, isPostQuantumSuite,
 } from '../src/algorithms'
 import { generateMnemonicBundle, restoreFromMnemonic } from '../src/recovery'
 import { didFromSeed, signWithDID } from '../src/did'
@@ -86,6 +86,16 @@ test('unknown suites and garbage fail closed', async () => {
   assert.equal(await verifyWithSuite(msg, sig.replace('ed25519+ml-dsa-65', 'ed25519+ml-dsa-99'), pub), false)
   assert.equal(await verifyWithSuite(msg, 'pv-sig.ed25519+ml-dsa-65.!!.??', pub), false)
   assert.equal(await verifyWithSuite(msg, '', pub), false)
+})
+
+test('prototype property names are not suites or KEMs', async () => {
+  const keys = await deriveSuiteKeys(seedOf(8))
+  const pub = decodePublicKeys(publicKeysOf(keys))
+  for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    assert.equal(await verifyWithSuite(msg, `pv-sig.${id}.AA`, pub), false)
+    assert.equal(isPostQuantumSuite(id), false)
+    assert.throws(() => generateKemKeypair(id), /Unknown KEM/)
+  }
 })
 
 test('signing with the legacy suite is refused', async () => {
@@ -254,6 +264,27 @@ test('backfill adds PQ keys to an old vault and repairs a missing DID', async ()
   assert.equal(noDid.owner.did, undefined)
   assert.equal(noDid.setOwnerSigningKeys(o.pub), true)
   assert.equal(noDid.owner.did, o.did)
+})
+
+test('merge keeps a backfilled DID and PQ keys from the other copy', async () => {
+  const o = await owner(23)
+  const base = await Vault.create({ passphrase: 'pw', did: undefined as unknown as string, mnemonicCommitment: 'x' })
+  const sealed = await base.seal()
+  const local = await Vault.open(sealed, 'pw')
+  const backfilled = await Vault.open(sealed, 'pw')
+  assert.equal(backfilled.setOwnerSigningKeys(o.pub), true)
+
+  local.mergeFrom(backfilled)
+  assert.equal(local.owner.did, o.did)
+  assert.deepEqual(local.owner.signingKeys, o.pub)
+})
+
+test('owner getter does not expose mutable signing keys', async () => {
+  const o = await owner(24)
+  const vault = await Vault.create({ passphrase: 'pw', did: o.did, mnemonicCommitment: 'x', signingKeys: o.pub })
+  const leaked = vault.owner.signingKeys!
+  leaked.keys['ml-dsa-65'] = 'attacker'
+  assert.deepEqual(vault.owner.signingKeys, o.pub)
 })
 
 test('base64url helpers survive ML-DSA sized keys', () => {

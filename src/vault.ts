@@ -18,6 +18,7 @@ import {
   bytesToBase64url, base64urlToBytes,
 } from './crypto'
 import type { EncryptedBlob } from './crypto'
+import { DID_KEY_ALGORITHM } from './algorithms'
 import type { SuitePublicKeys } from './algorithms'
 import { resolveDID, publicKeyToDID } from './did'
 
@@ -147,7 +148,7 @@ export interface PersistedVault {
 
 /** The Ed25519 component of a signing suite must be the key the owner DID encodes. */
 function assertKeysMatchDid(keys: SuitePublicKeys, did: string): void {
-  const ed = keys.keys['ed25519']
+  const ed = keys.keys[DID_KEY_ALGORITHM]
   if (!ed) return  // a suite without Ed25519 is not tied to the did:key
   if (bytesToBase64url(resolveDID(did)) !== ed) {
     throw new Error('Signing keys do not belong to the vault owner DID')
@@ -403,9 +404,15 @@ export class Vault {
     const local = this._state
     const remote = other._state
 
-    // Carry PQ signing keys over from a copy that already has them (same owner, so same DID).
-    if (!local.owner.signingKeys && remote.owner.signingKeys && remote.owner.did === local.owner.did) {
-      local.owner.signingKeys = remote.owner.signingKeys
+    // Carry the DID and PQ signing keys over from a copy that already has them.
+    // Older extension builds stored no owner DID; once one copy is backfilled
+    // (setOwnerSigningKeys), the merge must not drop it again.
+    if (!local.owner.did && remote.owner.did) {
+      if (remote.owner.signingKeys) assertKeysMatchDid(remote.owner.signingKeys, remote.owner.did)
+      local.owner.did = remote.owner.did
+      if (remote.owner.signingKeys) local.owner.signingKeys = structuredClone(remote.owner.signingKeys)
+    } else if (!local.owner.signingKeys && remote.owner.signingKeys && remote.owner.did === local.owner.did) {
+      local.owner.signingKeys = structuredClone(remote.owner.signingKeys)
     }
 
     const tombstones: Record<string, string> = { ...remote.deletedClaims }
@@ -520,7 +527,8 @@ export class Vault {
 
   get owner() {
     this._assertUnlocked()
-    return { ...this._state.owner }
+    // Deep copy: signingKeys is nested and must only change via setOwnerSigningKeys.
+    return structuredClone(this._state.owner)
   }
 
   /**
@@ -536,7 +544,7 @@ export class Vault {
     this._assertUnlocked()
     let changed = false
     if (!this._state.owner.did) {
-      const ed = keys.keys['ed25519']
+      const ed = keys.keys[DID_KEY_ALGORITHM]
       if (!ed) throw new Error('Cannot set an owner DID without an Ed25519 key')
       this._state.owner.did = publicKeyToDID(base64urlToBytes(ed))
       changed = true
