@@ -227,6 +227,60 @@ A merge is needed when, at sync time, **both** the local copy and the external c
 
 ---
 
+## Phase 3.7 — Internationalization (i18n) ✅
+
+Translation support is mandatory for every project (workspace rule). The extension popup,
+approval prompts, desktop app and verifier page are English-only, and the form filler only
+recognizes English field labels — a Brazilian checkout form ("Nome", "Sobrenome", "CEP",
+"CPF") is filled worse than an English one. This phase fixes both: translated UI, and
+locale-aware field matching. Adding a language afterwards is data-only.
+
+### What to build
+
+- **Extension:** `extension/_locales/{en,pt_BR}/messages.json` with `chrome.i18n`;
+  `manifest.json` name/description use `__MSG_*__` (also gives the Chrome Web Store listing of
+  Phase 3.6 a pt-BR version); popup, approval and options UIs read every string from the
+  catalog.
+- **Desktop app (Tauri) and verifier page:** one shared message catalog (`src/i18n/`) with
+  `en` and `pt-BR`, a `t(key, params)` helper, locale from saved preference → browser/OS →
+  `en`, and a language selector in settings.
+- **Formatting:** dates (audit log, grant expiry) and numbers through `Intl` for the active
+  locale.
+- **Form filler:** field-matching synonyms move from code into per-locale data
+  (`src/form-filler/locales/*.json`), with pt-BR labels and Brazilian fields (CPF, CEP,
+  telefone with DDD) mapped to vault claims.
+- **Errors:** modules throw error codes, the UI maps codes to translated messages. No English
+  text crosses the core/UI boundary.
+
+### Delivered
+
+- `src/i18n/` — `t()`/`createTranslator()`, locale resolution (saved → browser/OS → `en`), `Intl` date/number
+  helpers, plural keys (`key_one`/`key_other`), catalogs in `src/i18n/locales/<locale>/<namespace>.json`.
+  Adding a language = a new locale directory + one block in `catalogs.ts` (data only).
+- Extension: `_locales/{en,pt_BR}` for manifest name/description/action title (`default_locale: en`);
+  popup and content-script banners use the shared catalog with a language selector (saved in
+  `chrome.storage.local`).
+- Desktop app: `I18nProvider`/`useI18n()`/language selector; audit and grant dates through `Intl`.
+- Form filler: `src/form-filler/locales/{en,pt-BR}.json` (selectors, autocomplete tokens, label keywords);
+  `classifyField()` matches name/id/label/placeholder in any locale; new `schema:taxID` claim for CPF.
+- Errors: background returns codes (`WRONG_PASSPHRASE`, …, `CODE:detail`), UIs render `error.<CODE>`.
+- `npm run i18n:lint` (`scripts/check-i18n.ts`) + CI step fails on hard-coded UI strings.
+- The verifier page has no UI yet; it inherits `src/i18n` when it is built.
+
+### Acceptance criteria
+
+- [x] Test: every locale catalog (extension and app) has the same key set as `en`, no empty
+  values; every `__MSG_*__` in the manifest exists.
+- [x] Test (lint script in CI): no string literal rendered in extension/app UI outside the
+  catalog, with an allow-list for non-text values.
+- [x] Test: the form filler matches pt-BR fixture forms (name, surname, email, phone, CEP, CPF,
+  address) with the same accuracy as the English fixtures.
+- [x] Test: switching locale re-renders the popup in pt-BR; unsupported locale falls back to
+  `en`; audit-log dates format per locale.
+- [x] CI green.
+
+---
+
 ## Phase 4 — Validation
 
 **Step 4.1 — Dogfood.** Use it for every form/application you fill for a month. Log friction.
@@ -284,7 +338,7 @@ Publishing to the Web Store gives the extension a permanent, public extension ID
   - Remove the `"key"` field from `extension/manifest.json` (the Web Store manages the key; keeping it causes a submission error)
   - Update `native-host/com.personal_vault.json` → replace `allowed_origins` with the new store ID
   - Update `install_native_host()` in `desktop/src-tauri/src/commands.rs` if the manifest is embedded rather than read from the bundle
-  - Run `./desktop/build-native-host.sh` to re-stage the updated manifest, then cut a new desktop app release so existing users get the updated native host manifest automatically on next launch
+  - Run `node desktop/build-native-host.mjs` to re-stage the updated manifest, then cut a new desktop app release so existing users get the updated native host manifest automatically on next launch
 - [ ] **Keep the dev ID working alongside the store ID** during the transition by listing both origins in `com.personal_vault.json`:
   ```json
   "allowed_origins": [

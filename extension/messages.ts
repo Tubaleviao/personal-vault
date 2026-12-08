@@ -24,6 +24,8 @@ export interface DetectedField {
   autocomplete: string | null
   name: string | null
   inputType: string
+  /** Claim type chosen by the content script's locale-aware classifier (label/placeholder/name), if any. */
+  claimType?: string | null
 }
 
 /** Content script requests the fill map for an already-approved site. */
@@ -83,6 +85,11 @@ export interface MsgListApprovals {
   type: 'LIST_APPROVALS'
 }
 
+/** Popup requests the saved credentials (origin + username only; never passwords). */
+export interface MsgListCredentials {
+  type: 'LIST_CREDENTIALS'
+}
+
 /** Popup requests revocation of a specific site approval. */
 export interface MsgRevokeApproval {
   type: 'REVOKE_APPROVAL'
@@ -128,6 +135,11 @@ export interface MsgCreateResult {
 export interface MsgApprovalsListResult {
   type: 'APPROVALS_LIST'
   approvals: SiteApproval[]
+}
+
+export interface MsgCredentialsListResult {
+  type: 'CREDENTIALS_LIST'
+  credentials: CredentialEntry[]
 }
 
 export interface MsgVaultStatus {
@@ -252,8 +264,9 @@ export interface MsgMergeResult {
   type: 'MERGE_RESULT'
   ok: boolean
   added: number
-  /** Other changes the merge made (deletions, replaced claims, revoked grants). */
-  note?: string
+  /** Other changes the merge made (deletions, replaced claims, revoked grants); the popup renders them. */
+  changes?: { deleted: number; remoteWins: number; grantsRevoked: number }
+  /** Error code (see src/i18n ERROR_CODES), optionally `CODE:detail`. Never English text. */
   error?: string
 }
 
@@ -391,6 +404,7 @@ export type BackgroundToContent =
 
 export type PopupToBackground =
   | MsgListApprovals
+  | MsgListCredentials
   | MsgRevokeApproval
   | MsgGetVaultStatus
   | MsgUnlockVault
@@ -406,6 +420,7 @@ export type PopupToBackground =
 
 export type BackgroundToPopup =
   | MsgApprovalsListResult
+  | MsgCredentialsListResult
   | MsgVaultStatus
   | MsgUnlockResult
   | MsgCreateResult
