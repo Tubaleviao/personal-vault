@@ -81,5 +81,13 @@
   "changeDeleted_one": "{count} deleted",
   "changeDeleted_other": "{count} deleted",
   "changeReplaced_one": "{count} replaced by newer copy",
-  "changeReplaced_other": "{count} replaced by newer copy"
+  "changeReplaced_other": "{count} replaced by newer copy",
+  "autoLockLabel": "Auto-lock",
+  "autoLock5": "After 5 min idle",
+  "autoLock15": "After 15 min idle",
+  "autoLock60": "After 1 hour idle",
+  "autoLock480": "After 8 hours idle",
+  "autoLock0": "When browser closes",
+  "badgeTitle": "Personal Vault",
+  "badgeLocked": "Personal Vault — locked (click to unlock)"
 }
