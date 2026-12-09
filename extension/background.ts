@@ -93,9 +93,12 @@ const AUTOLOCK_ALARM = 'pv-autolock'
 const AUTOLOCK_KEY = 'autoLockMinutes'
 const DEFAULT_AUTOLOCK_MINUTES = 15
 
+/**
+ * Unlock secrets kept in chrome.storage.session. The recovery phrase is never
+ * stored: it restores the whole identity, so it is used only while unlocking.
+ */
 interface PersistedSession {
   passphrase: string
-  mnemonic?: string
   source: 'native' | 'local' | null
   nativeName: string | null
 }
@@ -120,8 +123,8 @@ function setBadge(locked: boolean): void {
     .catch(() => { /* ignore */ })
 }
 
-async function onUnlocked(passphrase: string, mnemonic: string | undefined): Promise<void> {
-  const data: PersistedSession = { passphrase, mnemonic, source: _selectedVaultSource, nativeName: _selectedNativeVaultName }
+async function onUnlocked(passphrase: string): Promise<void> {
+  const data: PersistedSession = { passphrase, source: _selectedVaultSource, nativeName: _selectedNativeVaultName }
   await chrome.storage.session.set({ pvSession: data })
   await scheduleAutoLock()
   setBadge(false)
@@ -164,13 +167,11 @@ async function restoreSession(): Promise<void> {
     const blob = await loadVaultBlob()
     if (!blob) throw new Error('vault missing')
     const vault = await Vault.open(blob, saved.passphrase, { recordUnlock: false })
-    let ownerPrivateKey = new Uint8Array(0)
-    let ownerPublicKey = new Uint8Array(0)
-    if (saved.mnemonic) {
-      const bundle = await restoreFromMnemonic(saved.mnemonic)
-      if (bundle) { ownerPrivateKey = bundle.keypair.privateKey; ownerPublicKey = bundle.keypair.publicKey }
+    // Drop a mnemonic left by an earlier build; it must not persist.
+    if ('mnemonic' in (saved as object)) {
+      await chrome.storage.session.set({ pvSession: { passphrase: saved.passphrase, source: saved.source, nativeName: saved.nativeName } })
     }
-    session = { vault, ownerDid: vault.owner.did, ownerPrivateKey, ownerPublicKey }
+    session = { vault, ownerDid: vault.owner.did, ownerPrivateKey: new Uint8Array(0), ownerPublicKey: new Uint8Array(0) }
     setBadge(false)
   } catch {
     await lockSession()
@@ -362,7 +363,7 @@ async function handleMessage(
         ownerPrivateKey,
         ownerPublicKey,
       }
-      await onUnlocked(message.passphrase, message.mnemonic)
+      await onUnlocked(message.passphrase)
       const activeSource = _selectedVaultSource ?? (_nativeHostAvailable ? 'native' : 'local')
       sendResponse({ type: 'UNLOCK_RESULT', ok: true, ownerDid: vault.owner.did, activeSource })
     } catch (err) {
@@ -439,7 +440,7 @@ async function handleMessage(
         ownerPublicKey: bundle.keypair.publicKey,
       }
 
-      await onUnlocked(message.passphrase, bundle.mnemonic)
+      await onUnlocked(message.passphrase)
       sendResponse({ type: 'CREATE_RESULT', ok: true, mnemonic: bundle.mnemonic, ownerDid: didDoc.did, activeSource: targetSource })
     } catch (err) {
       sendResponse({ type: 'CREATE_RESULT', ok: false, error: codedError('UNKNOWN', String(err)) })
