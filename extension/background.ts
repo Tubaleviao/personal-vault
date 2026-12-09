@@ -17,7 +17,7 @@
  *     held in memory alongside the Vault instance.
  *
  * NOTE: This module imports from the compiled JS output of the vault library.
- * In the extension build step (see extension/README.md) a bundler (esbuild)
+ * In the extension build step (see extension/build.mjs) a bundler (esbuild)
  * resolves these paths. The import paths reference the source directly for
  * clarity; the build config maps them to the compiled bundle.
  */
@@ -41,6 +41,7 @@ import { codedError } from '../src/i18n'
 import type { PersistedVault } from '../src/vault'
 import { generateMnemonicBundle, restoreFromMnemonic, verifyMnemonicCommitment } from '../src/recovery'
 import { didFromSeed } from '../src/did'
+import { publicKeysOf, wipeSuiteKeys } from '../src/algorithms'
 import { isNativeHostAvailable, nativeReadVault, nativeWriteVault, nativeListVaults, nativeDeleteVault } from './nativeHost'
 
 // ── Native host availability (cached per service-worker lifetime) ──────────────
@@ -217,17 +218,28 @@ async function handleMessage(
         const bundle = await restoreFromMnemonic(message.mnemonic)
         if (bundle) {
           if (!verifyMnemonicCommitment(message.mnemonic, vault.header.mnemonicCommitment)) {
+            wipeSuiteKeys(bundle.signingKeys)
             sendResponse({ type: 'UNLOCK_RESULT', ok: false, error: 'MNEMONIC_MISMATCH' })
             return
           }
           ownerPrivateKey = bundle.keypair.privateKey
           ownerPublicKey = bundle.keypair.publicKey
+          // Backfill post-quantum signing keys for vaults created before PQ support.
+          try {
+            if (vault.setOwnerSigningKeys(publicKeysOf(bundle.signingKeys))) {
+              await saveVaultBlob(await vault.seal())
+            }
+          } catch (e) {
+            console.warn('[pv] could not record PQ signing keys', e)
+          } finally {
+            wipeSuiteKeys(bundle.signingKeys)
+          }
         }
       }
 
       session = {
         vault,
-        ownerDid: vault.owner.did,
+        ownerDid: vault.owner.did,  // read after the backfill above
         ownerPrivateKey,
         ownerPublicKey,
       }
@@ -277,11 +289,17 @@ async function handleMessage(
       const bundle = await generateMnemonicBundle()
       const didDoc = await didFromSeed(bundle.keypair.privateKey.slice(0, 32))
 
-      const vault = await Vault.create({
-        passphrase: message.passphrase,
-        did: didDoc.id,
-        mnemonicCommitment: bundle.mnemonicCommitment,
-      })
+      let vault: Vault
+      try {
+        vault = await Vault.create({
+          passphrase: message.passphrase,
+          did: didDoc.did,
+          mnemonicCommitment: bundle.mnemonicCommitment,
+          signingKeys: publicKeysOf(bundle.signingKeys),
+        })
+      } finally {
+        wipeSuiteKeys(bundle.signingKeys)
+      }
 
       const blob = await vault.seal()
 
@@ -296,12 +314,12 @@ async function handleMessage(
 
       session = {
         vault,
-        ownerDid: didDoc.id,
+        ownerDid: didDoc.did,
         ownerPrivateKey: bundle.keypair.privateKey,
         ownerPublicKey: bundle.keypair.publicKey,
       }
 
-      sendResponse({ type: 'CREATE_RESULT', ok: true, mnemonic: bundle.mnemonic, ownerDid: didDoc.id, activeSource: targetSource })
+      sendResponse({ type: 'CREATE_RESULT', ok: true, mnemonic: bundle.mnemonic, ownerDid: didDoc.did, activeSource: targetSource })
     } catch (err) {
       sendResponse({ type: 'CREATE_RESULT', ok: false, error: codedError('UNKNOWN', String(err)) })
     }

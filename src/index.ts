@@ -1,5 +1,6 @@
 export * from './vault'
 export * from './crypto'
+export * from './algorithms'
 export * from './recovery'
 export * from './did'
 export * from './consent'

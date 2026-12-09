@@ -257,7 +257,7 @@
   rdfs:label "ownerSig" ;
   rdfs:domain <https://personalvault.local/schema/Grant> ;
   rdfs:range xsd:string ;
-  rdfs:comment "Ed25519 signature over the canonical grant payload, base64url" .
+  rdfs:comment "Signature over the canonical grant payload: hybrid \"pv-sig.<suite>.<sig>...\" (default Ed25519 + ML-DSA-65), or legacy bare Ed25519 base64url" .
 
 <https://personalvault.local/schema/Grant_status>
   a owl:DatatypeProperty ;

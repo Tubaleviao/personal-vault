@@ -9,6 +9,7 @@
  *   generateMnemonic() → 12-word phrase shown once to user
  *   mnemonicToSeed()   → 64-byte PBKDF2 seed (bip39 standard)
  *   seed.slice(0,32)   → Ed25519 keypair seed (deterministic DID key)
+ *   seed (all 64 B)    → hybrid signing keys (Ed25519 + ML-DSA-65), see algorithms.ts
  *   SHA-256(mnemonic)  → mnemonicCommitment stored in VaultHeader (not the mnemonic itself)
  *
  * The mnemonic commitment lets the vault verify the correct phrase was entered
@@ -18,11 +19,15 @@
 import * as bip39 from 'bip39'
 import { keypairFromSeed, sha256String } from './crypto'
 import type { Ed25519Keypair } from './crypto'
+import { deriveSuiteKeys } from './algorithms'
+import type { SuiteKeys } from './algorithms'
 
 export interface MnemonicBundle {
   mnemonic: string
   mnemonicCommitment: string   // SHA-256(mnemonic) — stored in VaultHeader
-  keypair: Ed25519Keypair      // derived deterministically from mnemonic seed
+  keypair: Ed25519Keypair      // derived deterministically from mnemonic seed (legacy did:key key)
+  /** Hybrid signing keys (default suite). Use these for every new signature. */
+  signingKeys: SuiteKeys
 }
 
 /**
@@ -62,8 +67,16 @@ async function deriveBundleFromMnemonic(mnemonic: string): Promise<MnemonicBundl
   const seed64 = await bip39.mnemonicToSeed(mnemonic)
   const seed32 = new Uint8Array(seed64.buffer, seed64.byteOffset, 32)
   const keypair = await keypairFromSeed(seed32)
+  const seedCopy = new Uint8Array(seed64)
+  let signingKeys: SuiteKeys
+  try {
+    signingKeys = await deriveSuiteKeys(seedCopy)
+  } finally {
+    seedCopy.fill(0)
+    seed64.fill(0)
+  }
   const mnemonicCommitment = sha256Hex(mnemonic)
-  return { mnemonic, mnemonicCommitment, keypair }
+  return { mnemonic, mnemonicCommitment, keypair, signingKeys }
 }
 
 function sha256Hex(text: string): string {

@@ -44,20 +44,22 @@
   "license": "MIT",
   "dependencies": {
     "@newel/core": "^0.0.1",
-    "@newel/generator-typescript": "^0.0.1",
-    "@newel/generator-openapi": "^0.0.1",
-    "@newel/generator-sql": "^0.0.1",
     "@newel/generator-docs": "^0.0.1",
     "@newel/generator-jsonschema": "^0.0.1",
-    "@newel/generator-rdf": "^0.0.1",
+    "@newel/generator-openapi": "^0.0.1",
     "@newel/generator-owl": "^0.0.1",
-    "libsodium-wrappers": "^0.7.13",
-    "bip39": "^3.1.0"
+    "@newel/generator-rdf": "^0.0.1",
+    "@newel/generator-sql": "^0.0.1",
+    "@newel/generator-typescript": "^0.0.1",
+    "@noble/hashes": "^1.8.2",
+    "@noble/post-quantum": "^0.7.1",
+    "bip39": "^3.1.0",
+    "libsodium-wrappers": "^0.7.13"
   },
   "devDependencies": {
     "@types/libsodium-wrappers": "^0.7.14",
     "@types/node": "^20.0.0",
-    "typescript": "^5.4.0",
-    "tsx": "^4.23.0"
+    "tsx": "^4.23.0",
+    "typescript": "^5.4.0"
   }
 }
