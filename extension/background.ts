@@ -43,6 +43,7 @@ import type { PersistedVault } from '../src/vault'
 import { generateMnemonicBundle, restoreFromMnemonic, verifyMnemonicCommitment } from '../src/recovery'
 import { didFromSeed } from '../src/did'
 import { publicKeysOf, wipeSuiteKeys } from '../src/algorithms'
+import { base64urlToBytes } from '../src/crypto'
 import { isNativeHostAvailable, nativeReadVault, nativeWriteVault, nativeListVaults, nativeDeleteVault } from './nativeHost'
 
 // ── Native host availability (cached per service-worker lifetime) ──────────────
@@ -94,11 +95,12 @@ const AUTOLOCK_KEY = 'autoLockMinutes'
 const DEFAULT_AUTOLOCK_MINUTES = 15
 
 /**
- * Unlock secrets kept in chrome.storage.session. The recovery phrase is never
- * stored: it restores the whole identity, so it is used only while unlocking.
+ * What chrome.storage.session keeps while unlocked. Neither the passphrase nor the
+ * recovery phrase is stored: `key` is the vault master key (base64url, see
+ * Vault.sessionKey), which can re-open this vault but nothing else.
  */
 interface PersistedSession {
-  passphrase: string
+  key: string
   source: 'native' | 'local' | null
   nativeName: string | null
 }
@@ -123,8 +125,8 @@ function setBadge(locked: boolean): void {
     .catch(() => { /* ignore */ })
 }
 
-async function onUnlocked(passphrase: string): Promise<void> {
-  const data: PersistedSession = { passphrase, source: _selectedVaultSource, nativeName: _selectedNativeVaultName }
+async function onUnlocked(vault: Vault): Promise<void> {
+  const data: PersistedSession = { key: vault.sessionKey(), source: _selectedVaultSource, nativeName: _selectedNativeVaultName }
   await chrome.storage.session.set({ pvSession: data })
   await scheduleAutoLock()
   setBadge(false)
@@ -159,17 +161,25 @@ function ensureSession(): Promise<void> {
 
 async function restoreSession(): Promise<void> {
   const r = await chrome.storage.session.get('pvSession')
-  const saved = r['pvSession'] as PersistedSession | undefined
-  if (!saved) { setBadge(true); return }
+  const saved = r['pvSession'] as (Partial<PersistedSession> & { passphrase?: string }) | undefined
+  // No entry, or one from an earlier build (it held the passphrase): stay locked and
+  // have the user unlock again. Old entries are removed so no passphrase lingers.
+  if (!saved?.key) {
+    if (saved) await chrome.storage.session.remove('pvSession')
+    setBadge(true)
+    return
+  }
   try {
-    _selectedVaultSource = saved.source
-    _selectedNativeVaultName = saved.nativeName
+    _selectedVaultSource = saved.source ?? null
+    _selectedNativeVaultName = saved.nativeName ?? null
     const blob = await loadVaultBlob()
     if (!blob) throw new Error('vault missing')
-    const vault = await Vault.open(blob, saved.passphrase, { recordUnlock: false })
-    // Drop a mnemonic left by an earlier build; it must not persist.
-    if ('mnemonic' in (saved as object)) {
-      await chrome.storage.session.set({ pvSession: { passphrase: saved.passphrase, source: saved.source, nativeName: saved.nativeName } })
+    const keyBytes = base64urlToBytes(saved.key)
+    let vault: Vault
+    try {
+      vault = await Vault.openWithSessionKey(blob, keyBytes, { recordUnlock: false })
+    } finally {
+      keyBytes.fill(0)
     }
     session = { vault, ownerDid: vault.owner.did, ownerPrivateKey: new Uint8Array(0), ownerPublicKey: new Uint8Array(0) }
     setBadge(false)
@@ -363,7 +373,7 @@ async function handleMessage(
         ownerPrivateKey,
         ownerPublicKey,
       }
-      await onUnlocked(message.passphrase)
+      await onUnlocked(vault)
       const activeSource = _selectedVaultSource ?? (_nativeHostAvailable ? 'native' : 'local')
       sendResponse({ type: 'UNLOCK_RESULT', ok: true, ownerDid: vault.owner.did, activeSource })
     } catch (err) {
@@ -440,7 +450,7 @@ async function handleMessage(
         ownerPublicKey: bundle.keypair.publicKey,
       }
 
-      await onUnlocked(message.passphrase)
+      await onUnlocked(vault)
       sendResponse({ type: 'CREATE_RESULT', ok: true, mnemonic: bundle.mnemonic, ownerDid: didDoc.did, activeSource: targetSource })
     } catch (err) {
       sendResponse({ type: 'CREATE_RESULT', ok: false, error: codedError('UNKNOWN', String(err)) })

@@ -230,7 +230,33 @@ export class Vault {
       throw new Error(`Vault header scryptN=${N} is below the minimum (${SCRYPT_N_MIN}); refusing to open`)
     }
     const masterKey = await deriveKey(passphrase, new Uint8Array(salt), N)
+    return Vault.openWithMasterKey(persisted, masterKey, opts)
+  }
 
+  /**
+   * Re-open a vault from the master key returned by sessionKey(), without the
+   * passphrase. The key is copied, so the caller keeps and must wipe its own.
+   * Throws 'Incorrect passphrase' when the key does not match the vault header.
+   */
+  static async openWithSessionKey(
+    persisted: PersistedVault, sessionKey: Uint8Array, opts: { recordUnlock?: boolean } = {},
+  ): Promise<Vault> {
+    return Vault.openWithMasterKey(persisted, new Uint8Array(sessionKey), opts)
+  }
+
+  /**
+   * The master key as base64url, for keeping the vault open across a service-worker
+   * restart without storing the passphrase. It decrypts this vault, so keep it only
+   * in memory-only storage and drop it on lock.
+   */
+  sessionKey(): string {
+    this._assertUnlocked()
+    return bytesToBase64url(this._masterKey)
+  }
+
+  private static async openWithMasterKey(
+    persisted: PersistedVault, masterKey: Uint8Array, opts: { recordUnlock?: boolean },
+  ): Promise<Vault> {
     const derivedHash = keyVerificationHash(masterKey)
     const storedHash = persisted.header.keyVerificationHash
     // Constant-time string comparison: both hashes are base64url-encoded SHA-256 digests (public).
