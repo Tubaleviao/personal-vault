@@ -6,6 +6,19 @@ An encrypted, user-owned store for identity attributes, documents and credential
 
 Password managers store and replay credentials for you. personal-vault also lets you grant an application access to one piece of your identity (your date of birth, not your whole profile), logs every read, and lets you revoke that access at any time.
 
+## How it compares
+
+What the other tools on the market do not do that personal-vault does:
+
+| Application | What it does well | What it does not do (that personal-vault does) |
+|---|---|---|
+| [1Password](https://1password.com) | Polished password manager: autofill, sharing, cross-device sync | Closed source. Your data lives on the vendor's servers. No per-claim grants to apps that you can revoke, no audit chain you can verify yourself, no DID or Verifiable Credential support, no BIP-39 recovery phrase |
+| [Bitwarden](https://bitwarden.com) | Open-source password manager with autofill and temporary Send links | No per-claim consent for apps, no revocable grants or read logging, no DID or Verifiable Credential support, no BIP-39 recovery phrase |
+| [Apple Passwords / Keychain](https://support.apple.com/guide/security/keychain-data-protection-secb0694df1a) | Built into Apple devices, passkeys, syncs through iCloud | Closed source and tied to the Apple ecosystem. No claims-level consent, no tamper-evident audit log, no DID or Verifiable Credential support, no user-held BIP-39 recovery phrase |
+| [Solid](https://solidproject.org) (Pods) | Open standard for personal data stores with WebID-based access control | Data sits in a pod hosted by a provider you pick, not in a file you own. Revocation is only partial, no tamper-evident audit log, no BIP-39 recovery phrase, no local-first vault that syncs through any folder |
+
+Comparison reflects public feature sets as of 2026-12. Re-check before publishing.
+
 ## Features
 
 - **Encrypted vault:** one XChaCha20-Poly1305 blob; scrypt-derived master key held in memory only while unlocked.
