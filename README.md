@@ -6,6 +6,26 @@ An encrypted, user-owned store for identity attributes, documents and credential
 
 Password managers store and replay credentials for you. personal-vault also lets you grant an application access to one piece of your identity (your date of birth, not your whole profile), logs every read, and lets you revoke that access at any time.
 
+## Why personal-vault?
+
+| Feature | 1Password | Bitwarden | Dashlane | Apple Keychain | Google Password Manager | KeePassXC | WebAuthn / Passkeys | Solid | **personal-vault** |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Encrypted local storage | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Open source | ❌ | ✅ | ❌ | ❌ | ❌ | ✅ | — | ✅ | ✅ |
+| Browser auto-fill | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| Cross-device sync | ✅ | ✅ | ✅ | ✅ | ✅ | Manual | ✅ | ✅ | ✅ |
+| BIP-39 recovery phrase | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Self-sovereign DID identity | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| W3C Verifiable Credentials | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| Granular per-claim consent | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| Revocable access grants | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | Partial | ✅ |
+| Tamper-evident audit log | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Vendor holds your data | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+
+The key difference: password managers store and replay credentials on your behalf. personal-vault goes further: it lets you grant any application access to a specific piece of your identity (e.g. your date of birth, not your entire profile), log every read, and revoke that access at any time.
+
+Comparison reflects public feature sets as of 2026-12. Re-check before publishing.
+
 ## Features
 
 - **Encrypted vault:** one XChaCha20-Poly1305 blob; scrypt-derived master key held in memory only while unlocked.
